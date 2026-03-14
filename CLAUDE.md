@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Langu is a Phoenix 1.8 web application using Elixir ~> 1.15, SQLite3 (via ecto_sqlite3), LiveView 1.1, Tailwind CSS v4 with daisyUI, and Bandit HTTP server.
+Langu is a Phoenix 1.8 web application using Elixir ~> 1.15, PostgreSQL (via postgrex + ecto_sql), LiveView 1.1, Tailwind CSS v4 with daisyUI, and Bandit HTTP server.
 
 ## Common Commands
 
@@ -26,7 +26,7 @@ mix precommit          # Run before committing: compile (warnings as errors) + f
 - **`lib/langu_web.ex`** — Macro module defining `use LanguWeb, :controller/:live_view/:html` etc. Add app-wide imports to `html_helpers/0` here
 - **`lib/langu_web/components/core_components.ex`** — Reusable UI components (`<.input>`, `<.button>`, `<.flash>`, `<.icon>`, `<.header>`)
 - **`lib/langu_web/components/layouts.ex`** — Layout components including `<Layouts.app>`, `<Layouts.flash_group>`, `<Layouts.theme_toggle>`
-- **`config/`** — Environment configs; production uses `runtime.exs` with env vars (`DATABASE_PATH`, `SECRET_KEY_BASE`, `PHX_HOST`)
+- **`config/`** — Environment configs; production uses `runtime.exs` with env vars (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`)
 - **`assets/css/app.css`** — Tailwind v4 config (no tailwind.config.js), daisyUI plugin, custom themes
 - **`assets/js/app.js`** — LiveView JS setup, hooks, topbar; all JS must go through this bundle
 - **`test/support/conn_case.ex`** — HTTP test helper; **`data_case.ex`** — DB test helper with sandbox
@@ -75,7 +75,7 @@ mix precommit          # Run before committing: compile (warnings as errors) + f
 - Test against element IDs and selectors, not raw HTML content
 - Use `LazyHTML` selectors for debugging: `LazyHTML.filter(document, "selector")`
 - Use `Phoenix.LiveViewTest` functions (`render_submit/2`, `render_change/2`, `element/2`, `has_element?/2`)
-- SQLite3 has limited async test support compared to PostgreSQL
+- Use `Ecto.Adapters.SQL.Sandbox` for async test isolation
 
 ## Dev Routes (development only)
 - `/dev/dashboard` — Phoenix LiveDashboard

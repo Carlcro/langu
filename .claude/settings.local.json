@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mix deps.get)",
+      "Bash(mix deps.compile postgrex)",
+      "Bash(mix ecto.create)",
+      "Bash(mix phx.gen.auth Accounts User users)",
+      "Bash(mix ecto.migrate)",
+      "Bash(mix ecto.gen.migration create_content_tables)",
+      "Bash(mix compile:*)",
+      "Bash(mix ecto.gen.migration create_vocabulary_tables)"
+    ]
+  }
+}
