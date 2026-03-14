@@ -39,3 +39,9 @@ npm-debug.log
 *.db
 *.db-*
 
+# Uploaded audio files
+/priv/static/uploads/
+
+# Environment variables
+.env
+

@@ -27,6 +27,12 @@ defmodule Langu.Content do
     |> Repo.insert()
   end
 
+  def update_source(%Source{} = source, attrs) do
+    source
+    |> Source.changeset(attrs)
+    |> Repo.update()
+  end
+
   def delete_source(%Source{} = source), do: Repo.delete(source)
 
   # --- Transcripts ---

@@ -26,10 +26,14 @@ import {hooks as colocatedHooks} from "phoenix-colocated/langu"
 import topbar from "../vendor/topbar"
 
 import Player from "./hooks/player"
+import AudioPlayer from "./hooks/audio_player"
+import WordSelect from "./hooks/word_select"
 
 const Hooks = {
   ...colocatedHooks,
   Player,
+  AudioPlayer,
+  WordSelect,
 }
 
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")

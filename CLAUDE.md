@@ -36,7 +36,15 @@ mix precommit          # Run before committing: compile (warnings as errors) + f
 
 - **`Langu.Accounts`** — User auth (email/password via `phx.gen.auth`, pbkdf2, token-based sessions)
 - **`Langu.Content`** — Sources (YouTube/podcast URLs), Transcripts (status-tracked), Segments (word-level timestamps)
+- **`Langu.Content.YouTube`** — Downloads audio via yt-dlp (Python), delegates transcription to Whisper
+- **`Langu.Content.Whisper`** — OpenAI Whisper API integration for word-level transcription (~50ms accuracy)
 - **`Langu.Vocabulary`** — Translations (global cache, unique per word+language pair), SavedWords (per-user deck with SM-2 spaced repetition)
+
+### External Dependencies
+
+- **yt-dlp** (Python, `pip install yt-dlp`) — YouTube audio/metadata extraction
+- **OpenAI Whisper API** — Transcription with word-level timestamps; key in `.env` as `OPENAI_API_KEY`
+- **ffmpeg** — Required for audio chunking if files exceed 25MB Whisper limit (not yet installed)
 
 ### Key Routes
 

@@ -30,6 +30,58 @@ defmodule Langu.Vocabulary do
     end
   end
 
+  @doc """
+  Translates a word (with caching). Fetches from DB cache first,
+  calls the translation API only on cache miss.
+  """
+  def translate_word(word, source_language, target_language, context \\ nil) do
+    case get_translation(word, source_language, target_language) do
+      nil ->
+        case Langu.Vocabulary.Translator.translate(word, source_language, target_language, context) do
+          {:ok, result} ->
+            create_translation(%{
+              word: word,
+              source_language: source_language,
+              target_language: target_language,
+              translation: stringify(result.translation),
+              pronunciation: stringify(result.pronunciation),
+              grammar_notes: stringify(result.grammar_notes)
+            })
+
+          {:error, reason} ->
+            {:error, reason}
+        end
+
+      translation ->
+        {:ok, translation}
+    end
+  end
+
+  @doc """
+  Returns a MapSet of saved translation IDs for a user.
+  """
+  def saved_word_ids(user_id) do
+    SavedWord
+    |> where(user_id: ^user_id)
+    |> select([sw], sw.translation_id)
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  @doc """
+  Returns a MapSet of lowercased saved word texts for a user.
+  Used to visually mark saved words in the transcript.
+  """
+  def saved_word_texts(user_id) do
+    SavedWord
+    |> where(user_id: ^user_id)
+    |> join(:inner, [sw], t in Translation, on: sw.translation_id == t.id)
+    |> select([sw, t], t.word)
+    |> Repo.all()
+    |> Enum.map(&String.downcase/1)
+    |> MapSet.new()
+  end
+
   # --- Saved Words ---
 
   def list_saved_words(user_id) do
@@ -96,6 +148,11 @@ defmodule Langu.Vocabulary do
     })
     |> Repo.update()
   end
+
+  defp stringify(nil), do: ""
+  defp stringify(val) when is_binary(val), do: val
+  defp stringify(val) when is_map(val), do: Jason.encode!(val)
+  defp stringify(val), do: to_string(val)
 
   defp sm2(saved_word, quality) do
     ease = saved_word.ease_factor

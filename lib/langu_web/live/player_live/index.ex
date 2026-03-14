@@ -3,18 +3,27 @@ defmodule LanguWeb.PlayerLive.Index do
 
   alias Langu.Content
   alias Langu.Content.YouTube
+  alias Langu.Content.Podcast
 
   def mount(_params, _session, socket) do
     sources = Content.list_sources(socket.assigns.current_scope.user.id)
 
     {:ok,
-     assign(socket,
+     socket
+     |> assign(
        sources: sources,
        url_form: to_form(%{"url" => ""}),
        loading: false,
        page_title: "Library"
+     )
+     |> allow_upload(:audio_file,
+       accept: ~w(audio/*),
+       max_entries: 1,
+       max_file_size: 40 * 1024 * 1024
      )}
   end
+
+  # --- URL submission ---
 
   def handle_event("submit_url", %{"url" => url}, socket) do
     user = socket.assigns.current_scope.user
@@ -22,7 +31,7 @@ defmodule LanguWeb.PlayerLive.Index do
 
     case type do
       nil ->
-        {:noreply, put_flash(socket, :error, "Please enter a valid YouTube or podcast URL.")}
+        {:noreply, put_flash(socket, :error, "Please enter a valid YouTube or audio URL.")}
 
       "youtube" ->
         case Content.get_source_by_url(url) do
@@ -35,11 +44,12 @@ defmodule LanguWeb.PlayerLive.Index do
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}
         end
 
-      type ->
+      "podcast" ->
         case Content.get_source_by_url(url) do
           nil ->
-            {:ok, source} = Content.create_source(user, %{url: url, type: type})
-            {:noreply, push_navigate(socket, to: ~p"/player/#{source.id}")}
+            socket = assign(socket, loading: true)
+            send(self(), {:fetch_podcast, url, user})
+            {:noreply, socket}
 
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}
@@ -47,39 +57,81 @@ defmodule LanguWeb.PlayerLive.Index do
     end
   end
 
+  # --- File upload ---
+
+  def handle_event("validate_upload", _params, socket) do
+    {:noreply, socket}
+  end
+
+  def handle_event("upload_audio", _params, socket) do
+    user = socket.assigns.current_scope.user
+
+    consumed =
+      consume_uploaded_entries(socket, :audio_file, fn %{path: tmp_path}, entry ->
+        ext = Path.extname(entry.client_name) |> String.trim_leading(".")
+        ext = if ext in ~w(mp3 m4a wav ogg flac webm), do: ext, else: "mp3"
+        title = Path.rootname(entry.client_name)
+
+        {:ok, source} =
+          Content.create_source(user, %{
+            url: "upload://#{entry.client_name}",
+            type: "podcast",
+            title: title
+          })
+
+        dest = Podcast.audio_dest_path(source.id, ext)
+        File.cp!(tmp_path, dest)
+        audio_url = Podcast.audio_url_path(source.id, ext)
+        Content.update_source(source, %{audio_url: audio_url})
+
+        {:ok, {source.id, dest}}
+      end)
+
+    case consumed do
+      [{source_id, audio_path}] ->
+        socket = assign(socket, loading: true)
+        send(self(), {:transcribe_upload, source_id, audio_path})
+        {:noreply, socket}
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "Upload failed.")}
+    end
+  end
+
+  # --- Async handlers ---
+
   def handle_info({:fetch_youtube, url, user}, socket) do
     video_id = YouTube.extract_video_id(url)
 
-    with {:ok, info} <- YouTube.fetch_video_info(video_id),
-         track when not is_nil(track) <- YouTube.pick_caption_track(info.caption_tracks),
-         {:ok, segments_data} <- YouTube.fetch_captions(track.base_url) do
-      {:ok, source} =
-        Content.create_source(user, %{
-          url: url,
-          type: "youtube",
-          title: info.title,
-          duration: info.duration,
-          language: track.language_code
-        })
-
-      {:ok, transcript} =
-        Content.create_transcript(source, %{
-          language: track.language_code,
-          status: "completed"
-        })
-
-      Content.insert_segments(transcript, segments_data)
-
-      {:noreply,
-       socket
-       |> assign(loading: false)
-       |> push_navigate(to: ~p"/player/#{source.id}")}
-    else
-      nil ->
+    case YouTube.fetch_video_with_captions(video_id) do
+      {:ok, %{segments: []}} ->
         {:noreply,
          socket
          |> assign(loading: false)
          |> put_flash(:error, "No captions found for this video.")}
+
+      {:ok, info} ->
+        {:ok, source} =
+          Content.create_source(user, %{
+            url: url,
+            type: "youtube",
+            title: info.title,
+            duration: info.duration,
+            language: info.language
+          })
+
+        {:ok, transcript} =
+          Content.create_transcript(source, %{
+            language: info.language,
+            status: "completed"
+          })
+
+        Content.insert_segments(transcript, info.segments)
+
+        {:noreply,
+         socket
+         |> assign(loading: false)
+         |> push_navigate(to: ~p"/player/#{source.id}")}
 
       {:error, reason} ->
         {:noreply,
@@ -89,11 +141,96 @@ defmodule LanguWeb.PlayerLive.Index do
     end
   end
 
+  def handle_info({:fetch_podcast, url, user}, socket) do
+    {:ok, source} = Content.create_source(user, %{url: url, type: "podcast"})
+
+    ext =
+      url
+      |> URI.parse()
+      |> Map.get(:path, "")
+      |> Path.extname()
+      |> String.trim_leading(".")
+
+    ext = if ext in ~w(mp3 m4a wav ogg flac webm), do: ext, else: "mp3"
+    dest = Podcast.audio_dest_path(source.id, ext)
+
+    case Podcast.fetch_and_transcribe(url, dest) do
+      {:ok, info} ->
+        audio_url = Podcast.audio_url_path(source.id, ext)
+
+        Content.update_source(source, %{
+          title: info.title,
+          audio_url: audio_url,
+          language: info.language
+        })
+
+        {:ok, transcript} =
+          Content.create_transcript(source, %{
+            language: info.language || "en",
+            status: "completed"
+          })
+
+        Content.insert_segments(transcript, info.segments)
+
+        {:noreply,
+         socket
+         |> assign(loading: false)
+         |> push_navigate(to: ~p"/player/#{source.id}")}
+
+      {:error, reason} ->
+        Content.delete_source(source)
+
+        {:noreply,
+         socket
+         |> assign(loading: false)
+         |> put_flash(:error, "Failed to process podcast: #{reason}")}
+    end
+  end
+
+  def handle_info({:transcribe_upload, source_id, audio_path}, socket) do
+    source = Content.get_source!(source_id)
+
+    case Podcast.process_upload(audio_path) do
+      {:ok, info} ->
+        if info.language, do: Content.update_source(source, %{language: info.language})
+
+        {:ok, transcript} =
+          Content.create_transcript(source, %{
+            language: info.language || "en",
+            status: "completed"
+          })
+
+        Content.insert_segments(transcript, info.segments)
+
+        {:noreply,
+         socket
+         |> assign(loading: false)
+         |> push_navigate(to: ~p"/player/#{source.id}")}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign(loading: false)
+         |> put_flash(:error, "Transcription failed: #{reason}")}
+    end
+  end
+
+  # --- Helpers ---
+
   defp detect_type(url) do
     cond do
-      String.contains?(url, "youtube.com") or String.contains?(url, "youtu.be") -> "youtube"
-      String.ends_with?(url, ".mp3") or String.contains?(url, "podcast") -> "podcast"
-      true -> nil
+      String.contains?(url, "youtube.com") or String.contains?(url, "youtu.be") ->
+        "youtube"
+
+      String.match?(url, ~r/\.(mp3|m4a|wav|ogg|flac|webm)(\?.*)?$/i) ->
+        "podcast"
+
+      String.contains?(url, "podcast") or String.contains?(url, "anchor.fm") or
+          String.contains?(url, "podcasts.apple.com") or String.contains?(url, "podbean") ->
+        "podcast"
+
+      true ->
+        nil
     end
   end
 
@@ -103,7 +240,7 @@ defmodule LanguWeb.PlayerLive.Index do
       <div class="space-y-8">
         <.header>
           Library
-          <:subtitle>Paste a YouTube or podcast URL to start learning</:subtitle>
+          <:subtitle>Paste a YouTube or podcast URL, or upload an audio file</:subtitle>
         </.header>
 
         <%!-- URL Input --%>
@@ -112,19 +249,52 @@ defmodule LanguWeb.PlayerLive.Index do
             type="url"
             name="url"
             value={@url_form[:url].value}
-            placeholder="https://youtube.com/watch?v=..."
+            placeholder="https://youtube.com/watch?v=... or podcast MP3 URL"
             class="input input-bordered flex-1"
             disabled={@loading}
             required
           />
           <button type="submit" class="btn btn-primary" disabled={@loading}>
             <%= if @loading do %>
-              <span class="loading loading-spinner loading-sm"></span> Fetching...
+              <span class="loading loading-spinner loading-sm"></span> Processing...
             <% else %>
               <.icon name="hero-play" class="size-5" /> Open
             <% end %>
           </button>
         </.form>
+
+        <%!-- File Upload --%>
+        <form phx-submit="upload_audio" phx-change="validate_upload">
+          <div class="border-2 border-dashed border-base-300 rounded-lg p-6 text-center space-y-3">
+            <p class="text-base-content/60">Or upload an audio file (MP3, M4A, WAV, OGG — max 25MB)</p>
+            <.live_file_input upload={@uploads.audio_file} class="file-input file-input-bordered w-full max-w-xs" />
+
+            <%= for entry <- @uploads.audio_file.entries do %>
+              <div class="flex items-center gap-2 justify-center">
+                <span class="text-sm">{entry.client_name}</span>
+                <progress class="progress progress-primary w-32" value={entry.progress} max="100">
+                  {entry.progress}%
+                </progress>
+              </div>
+
+              <%= for err <- upload_errors(@uploads.audio_file, entry) do %>
+                <p class="text-error text-sm">{upload_error_to_string(err)}</p>
+              <% end %>
+            <% end %>
+
+            <button
+              type="submit"
+              class="btn btn-secondary btn-sm"
+              disabled={@loading or @uploads.audio_file.entries == []}
+            >
+              <%= if @loading do %>
+                <span class="loading loading-spinner loading-sm"></span> Transcribing...
+              <% else %>
+                <.icon name="hero-arrow-up-tray" class="size-4" /> Upload & Transcribe
+              <% end %>
+            </button>
+          </div>
+        </form>
 
         <%!-- Source List --%>
         <div :if={@sources != []} class="space-y-3">
@@ -153,4 +323,9 @@ defmodule LanguWeb.PlayerLive.Index do
     </Layouts.app>
     """
   end
+
+  defp upload_error_to_string(:too_large), do: "File is too large (max 25MB)"
+  defp upload_error_to_string(:not_accepted), do: "Invalid file type"
+  defp upload_error_to_string(:too_many_files), do: "Only one file at a time"
+  defp upload_error_to_string(err), do: inspect(err)
 end
