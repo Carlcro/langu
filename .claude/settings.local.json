@@ -8,7 +8,13 @@
       "Bash(mix ecto.migrate)",
       "Bash(mix ecto.gen.migration create_content_tables)",
       "Bash(mix compile:*)",
-      "Bash(mix ecto.gen.migration create_vocabulary_tables)"
+      "Bash(mix ecto.gen.migration create_vocabulary_tables)",
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:blog.nidhin.dev)",
+      "WebFetch(domain:nadimtuhin.com)",
+      "Bash(mix run -e ':*)"
     ]
   }
 }

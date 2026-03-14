@@ -28,8 +28,21 @@ mix precommit          # Run before committing: compile (warnings as errors) + f
 - **`lib/langu_web/components/layouts.ex`** — Layout components including `<Layouts.app>`, `<Layouts.flash_group>`, `<Layouts.theme_toggle>`
 - **`config/`** — Environment configs; production uses `runtime.exs` with env vars (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`)
 - **`assets/css/app.css`** — Tailwind v4 config (no tailwind.config.js), daisyUI plugin, custom themes
-- **`assets/js/app.js`** — LiveView JS setup, hooks, topbar; all JS must go through this bundle
+- **`assets/js/app.js`** — LiveView JS setup, hooks (Player), topbar; all JS must go through this bundle
+- **`assets/js/hooks/`** — LiveView Hook modules (e.g. `player.js` for YouTube iframe control)
 - **`test/support/conn_case.ex`** — HTTP test helper; **`data_case.ex`** — DB test helper with sandbox
+
+### Contexts
+
+- **`Langu.Accounts`** — User auth (email/password via `phx.gen.auth`, pbkdf2, token-based sessions)
+- **`Langu.Content`** — Sources (YouTube/podcast URLs), Transcripts (status-tracked), Segments (word-level timestamps)
+- **`Langu.Vocabulary`** — Translations (global cache, unique per word+language pair), SavedWords (per-user deck with SM-2 spaced repetition)
+
+### Key Routes
+
+- `/library` — Content library, paste URLs to add sources (authenticated)
+- `/player/:id` — Karaoke player with transcript sync (authenticated)
+- `/users/register`, `/users/log-in`, `/users/settings` — Auth pages
 
 ## Key Conventions
 
