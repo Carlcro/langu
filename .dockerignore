@@ -1,0 +1,20 @@
+# Ignore .build artifacts
+/_build/
+/deps/
+/node_modules/
+/.elixir_ls/
+
+# Ignore development/test artifacts
+/priv/static/audio/
+/priv/static/uploads/
+.env
+
+# Ignore git and editor files
+.git/
+.gitignore
+.vscode/
+.claude/
+
+# Ignore OS files
+.DS_Store
+Thumbs.db

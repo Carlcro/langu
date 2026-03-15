@@ -66,7 +66,7 @@ defmodule Langu.Content.YouTube do
 
     try do
       {output, exit_code} =
-        System.cmd("python", [script_path, video_id, info_path, audio_template],
+        System.cmd(python_cmd(), [script_path, video_id, info_path, audio_template],
           stderr_to_stdout: true
         )
 
@@ -113,6 +113,14 @@ defmodule Langu.Content.YouTube do
 
       true ->
         nil
+    end
+  end
+
+  # Use python3 on Linux (Docker/production), python on Windows (dev)
+  defp python_cmd do
+    case System.find_executable("python3") do
+      nil -> "python"
+      path -> path
     end
   end
 end

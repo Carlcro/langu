@@ -113,19 +113,19 @@ defmodule LanguWeb.UserLive.Login do
 
   def handle_event("submit_magic", %{"user" => %{"email" => email}}, socket) do
     if user = Accounts.get_user_by_email(email) do
-      Accounts.deliver_login_instructions(
-        user,
-        &url(~p"/users/log-in/#{&1}")
-      )
+      # Auto-login: generate token and redirect directly
+      token = Accounts.create_login_token(user)
+
+      {:noreply,
+       socket
+       |> redirect(to: ~p"/users/log-in/#{token}")}
+    else
+      # Don't reveal whether the email exists
+      {:noreply,
+       socket
+       |> put_flash(:info, "If your email is in our system, you will receive instructions shortly.")
+       |> push_navigate(to: ~p"/users/log-in")}
     end
-
-    info =
-      "If your email is in our system, you will receive instructions for logging in shortly."
-
-    {:noreply,
-     socket
-     |> put_flash(:info, info)
-     |> push_navigate(to: ~p"/users/log-in")}
   end
 
   defp local_mail_adapter? do
