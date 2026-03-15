@@ -25,7 +25,8 @@ defmodule LanguWeb.AILive.Create do
            "language" => "French",
            "lang_code" => "fr",
            "grammar_focus" => "",
-           "voice" => "nova"
+           "voice1" => "nova",
+           "voice2" => "echo"
          }),
        generating: false,
        status_message: nil,
@@ -39,13 +40,12 @@ defmodule LanguWeb.AILive.Create do
   end
 
   def handle_event("generate", params, socket) do
-    socket = assign(socket, generating: true, status_message: "Generating script...")
+    socket = assign(socket, generating: true, status_message: "Generating dialogue...")
     send(self(), {:do_generate, params, socket.assigns.current_scope.user})
     {:noreply, socket}
   end
 
   def handle_info({:do_generate, params, user}, socket) do
-    # Create a placeholder source first so we have an ID for the audio file path
     {:ok, source} =
       Content.create_source(user, %{
         url: "ai://#{System.unique_integer([:positive])}",
@@ -53,15 +53,14 @@ defmodule LanguWeb.AILive.Create do
         title: "Generating..."
       })
 
-    socket = assign(socket, status_message: "Writing script with AI...")
-
     opts = [
       topic: params["topic"],
       level: params["level"],
       language: params["language"],
       lang_code: params["lang_code"],
       grammar_focus: params["grammar_focus"],
-      voice: params["voice"],
+      voice1: params["voice1"],
+      voice2: params["voice2"],
       source_id: source.id
     ]
 
@@ -104,7 +103,7 @@ defmodule LanguWeb.AILive.Create do
         <.header>
           Create with AI
           <:subtitle>
-            Generate custom listening practice tailored to your level and interests
+            Generate a two-voice dialogue tailored to your level and interests
           </:subtitle>
         </.header>
 
@@ -123,7 +122,7 @@ defmodule LanguWeb.AILive.Create do
             />
             <label class="label">
               <span class="label-text-alt text-base-content/50">
-                What should the content be about?
+                What should the dialogue be about?
               </span>
             </label>
           </div>
@@ -200,18 +199,32 @@ defmodule LanguWeb.AILive.Create do
             </label>
           </div>
 
-          <%!-- Voice --%>
-          <div class="form-control">
-            <label class="label"><span class="label-text font-medium">Voice</span></label>
-            <select name="voice" class="select select-bordered" disabled={@generating}>
-              <option
-                :for={{label, value} <- @voices}
-                value={value}
-                selected={@form[:voice].value == value}
-              >
-                {label}
-              </option>
-            </select>
+          <%!-- Voices --%>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="form-control">
+              <label class="label"><span class="label-text font-medium">Speaker 1</span></label>
+              <select name="voice1" class="select select-bordered" disabled={@generating}>
+                <option
+                  :for={{label, value} <- @voices}
+                  value={value}
+                  selected={@form[:voice1].value == value}
+                >
+                  {label}
+                </option>
+              </select>
+            </div>
+            <div class="form-control">
+              <label class="label"><span class="label-text font-medium">Speaker 2</span></label>
+              <select name="voice2" class="select select-bordered" disabled={@generating}>
+                <option
+                  :for={{label, value} <- @voices}
+                  value={value}
+                  selected={@form[:voice2].value == value}
+                >
+                  {label}
+                </option>
+              </select>
+            </div>
           </div>
 
           <%!-- Submit --%>
@@ -220,7 +233,7 @@ defmodule LanguWeb.AILive.Create do
               <span class="loading loading-spinner loading-sm"></span>
               {@status_message || "Generating..."}
             <% else %>
-              <.icon name="hero-sparkles" class="size-5" /> Generate Content
+              <.icon name="hero-sparkles" class="size-5" /> Generate Dialogue
             <% end %>
           </button>
         </.form>
