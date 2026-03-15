@@ -4,6 +4,7 @@ defmodule LanguWeb.PlayerLive.Index do
   alias Langu.Content
   alias Langu.Content.YouTube
   alias Langu.Content.Podcast
+  alias Langu.Content.RSS
 
   def mount(_params, _session, socket) do
     sources = Content.list_sources(socket.assigns.current_scope.user.id)
@@ -14,7 +15,9 @@ defmodule LanguWeb.PlayerLive.Index do
        sources: sources,
        url_form: to_form(%{"url" => ""}),
        loading: false,
-       page_title: "Library"
+       page_title: "Library",
+       feed_episodes: nil,
+       feed_url: nil
      )
      |> allow_upload(:audio_file,
        accept: ~w(audio/*),
@@ -54,7 +57,33 @@ defmodule LanguWeb.PlayerLive.Index do
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}
         end
+
+      "rss" ->
+        socket = assign(socket, loading: true)
+        send(self(), {:fetch_rss, url})
+        {:noreply, socket}
     end
+  end
+
+  def handle_event("pick_episode", %{"url" => audio_url, "title" => title}, socket) do
+    user = socket.assigns.current_scope.user
+
+    case Content.get_source_by_url(audio_url) do
+      nil ->
+        socket = assign(socket, loading: true, feed_episodes: nil)
+        send(self(), {:fetch_podcast_episode, audio_url, title, user})
+        {:noreply, socket}
+
+      existing ->
+        {:noreply,
+         socket
+         |> assign(feed_episodes: nil)
+         |> push_navigate(to: ~p"/player/#{existing.id}")}
+    end
+  end
+
+  def handle_event("close_feed", _params, socket) do
+    {:noreply, assign(socket, feed_episodes: nil, feed_url: nil)}
   end
 
   # --- File upload ---
@@ -138,6 +167,68 @@ defmodule LanguWeb.PlayerLive.Index do
          socket
          |> assign(loading: false)
          |> put_flash(:error, "Failed to fetch video: #{reason}")}
+    end
+  end
+
+  def handle_info({:fetch_rss, url}, socket) do
+    case RSS.fetch_episodes(url) do
+      {:ok, episodes} ->
+        {:noreply,
+         socket
+         |> assign(loading: false, feed_episodes: episodes, feed_url: url)}
+
+      {:error, reason} ->
+        {:noreply,
+         socket
+         |> assign(loading: false)
+         |> put_flash(:error, "Failed to load feed: #{reason}")}
+    end
+  end
+
+  def handle_info({:fetch_podcast_episode, audio_url, title, user}, socket) do
+    {:ok, source} =
+      Content.create_source(user, %{url: audio_url, type: "podcast", title: title})
+
+    ext =
+      audio_url
+      |> URI.parse()
+      |> Map.get(:path, "")
+      |> Path.extname()
+      |> String.trim_leading(".")
+
+    ext = if ext in ~w(mp3 m4a wav ogg flac webm), do: ext, else: "mp3"
+    dest = Podcast.audio_dest_path(source.id, ext)
+
+    case Podcast.fetch_and_transcribe(audio_url, dest) do
+      {:ok, info} ->
+        audio_url_path = Podcast.audio_url_path(source.id, ext)
+
+        Content.update_source(source, %{
+          title: title || info.title,
+          audio_url: audio_url_path,
+          language: info.language
+        })
+
+        {:ok, transcript} =
+          Content.create_transcript(source, %{
+            language: info.language || "en",
+            status: "completed"
+          })
+
+        Content.insert_segments(transcript, info.segments)
+
+        {:noreply,
+         socket
+         |> assign(loading: false)
+         |> push_navigate(to: ~p"/player/#{source.id}")}
+
+      {:error, reason} ->
+        Content.delete_source(source)
+
+        {:noreply,
+         socket
+         |> assign(loading: false)
+         |> put_flash(:error, "Failed to process episode: #{reason}")}
     end
   end
 
@@ -225,6 +316,9 @@ defmodule LanguWeb.PlayerLive.Index do
       String.match?(url, ~r/\.(mp3|m4a|wav|ogg|flac|webm)(\?.*)?$/i) ->
         "podcast"
 
+      RSS.rss_feed?(url) ->
+        "rss"
+
       String.contains?(url, "podcast") or String.contains?(url, "anchor.fm") or
           String.contains?(url, "podcasts.apple.com") or String.contains?(url, "podbean") ->
         "podcast"
@@ -240,7 +334,7 @@ defmodule LanguWeb.PlayerLive.Index do
       <div class="space-y-8">
         <.header>
           Library
-          <:subtitle>Paste a YouTube or podcast URL, or upload an audio file</:subtitle>
+          <:subtitle>Paste a YouTube URL, podcast MP3 URL, RSS feed, or upload an audio file</:subtitle>
         </.header>
 
         <%!-- URL Input --%>
@@ -249,7 +343,7 @@ defmodule LanguWeb.PlayerLive.Index do
             type="url"
             name="url"
             value={@url_form[:url].value}
-            placeholder="https://youtube.com/watch?v=... or podcast MP3 URL"
+            placeholder="YouTube URL, podcast MP3, or RSS feed URL"
             class="input input-bordered flex-1"
             disabled={@loading}
             required
@@ -262,6 +356,30 @@ defmodule LanguWeb.PlayerLive.Index do
             <% end %>
           </button>
         </.form>
+
+        <%!-- RSS Episode Picker --%>
+        <div :if={@feed_episodes} class="card bg-base-200 p-6 space-y-4">
+          <div class="flex justify-between items-center">
+            <h2 class="text-lg font-semibold">Pick an episode</h2>
+            <button phx-click="close_feed" class="btn btn-ghost btn-sm">Close</button>
+          </div>
+          <div class="max-h-96 overflow-y-auto space-y-2">
+            <button
+              :for={ep <- @feed_episodes}
+              phx-click="pick_episode"
+              phx-value-url={ep.audio_url}
+              phx-value-title={ep.title}
+              class="w-full text-left card bg-base-100 p-3 hover:bg-base-300 transition-colors cursor-pointer"
+              disabled={@loading}
+            >
+              <p class="font-medium text-sm">{ep.title}</p>
+              <p class="text-xs text-base-content/50 mt-1">
+                {ep.published}
+                <span :if={ep.duration}> · {ep.duration}</span>
+              </p>
+            </button>
+          </div>
+        </div>
 
         <%!-- File Upload --%>
         <form phx-submit="upload_audio" phx-change="validate_upload">

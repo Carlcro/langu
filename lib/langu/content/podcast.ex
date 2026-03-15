@@ -5,7 +5,7 @@ defmodule Langu.Content.Podcast do
 
   alias Langu.Content.Whisper
 
-  @max_file_size 40 * 1024 * 1024
+  @max_file_size 25 * 1024 * 1024
 
   @doc """
   Downloads audio from a URL, saves to dest_path, and transcribes.
