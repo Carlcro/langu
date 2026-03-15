@@ -29,7 +29,6 @@ defmodule LanguWeb.PlayerLive.Show do
         source: source,
         transcript: transcript,
         segments: segments,
-        active_index: nil,
         player_state: "idle",
         speed: 1.0,
         speeds: @speeds,
@@ -45,9 +44,17 @@ defmodule LanguWeb.PlayerLive.Show do
         saved_texts: saved_texts
       )
 
+    # Build compact timestamp list for client-side highlighting
+    timestamps =
+      Enum.map(segments, fn seg ->
+        [seg.start_time, seg.end_time]
+      end)
+
     socket =
-      if connected?(socket) && video_id do
-        push_event(socket, "load_video", %{video_id: video_id})
+      if connected?(socket) do
+        socket
+        |> push_event("segment_timestamps", %{timestamps: timestamps})
+        |> then(fn s -> if video_id, do: push_event(s, "load_video", %{video_id: video_id}), else: s end)
       else
         socket
       end
@@ -57,9 +64,9 @@ defmodule LanguWeb.PlayerLive.Show do
 
   # --- Playback events ---
 
-  def handle_event("time_update", %{"time" => time}, socket) do
-    active_index = find_active_segment(socket.assigns.segments, time)
-    {:noreply, assign(socket, active_index: active_index)}
+  def handle_event("time_update", _params, socket) do
+    # Highlighting is now handled client-side for zero latency
+    {:noreply, socket}
   end
 
   def handle_event("player_ready", %{"duration" => duration}, socket) do
@@ -184,14 +191,6 @@ defmodule LanguWeb.PlayerLive.Show do
 
   # --- Helpers ---
 
-  defp find_active_segment([], _time), do: nil
-
-  defp find_active_segment(segments, time) do
-    Enum.find_index(segments, fn seg ->
-      time >= seg.start_time && time < seg.end_time
-    end)
-  end
-
   defp build_context(segments, from, to) do
     start_idx = max(0, from - 5)
     end_idx = min(length(segments) - 1, to + 5)
@@ -268,11 +267,11 @@ defmodule LanguWeb.PlayerLive.Show do
                 data-word-index={idx}
                 class={[
                   "cursor-pointer px-0.5 rounded transition-colors hover:bg-primary/20",
-                  segment_class(@highlight_mode, @active_index, idx),
                   in_selected_range?(@selected_range, idx) && "bg-secondary/30",
                   MapSet.member?(@saved_texts, String.downcase(seg.text)) && "underline decoration-primary decoration-2"
                 ]}
-                data-active={@active_index == idx}
+                data-seg-idx={idx}
+                data-active="false"
               >
                 {seg.text}
               </span>
@@ -328,23 +327,6 @@ defmodule LanguWeb.PlayerLive.Show do
     </Layouts.app>
     """
   end
-
-  # --- CSS class helpers ---
-
-  defp segment_class("off", _active_index, _idx), do: ""
-
-  defp segment_class("word", active_index, idx) when active_index == idx,
-    do: "bg-primary text-primary-content"
-
-  defp segment_class("word", active_index, idx) when is_integer(active_index) and idx < active_index,
-    do: "text-base-content/40"
-
-  defp segment_class("word", _active_index, _idx), do: ""
-
-  defp segment_class("line", active_index, idx) when active_index == idx,
-    do: "bg-primary text-primary-content"
-
-  defp segment_class("line", _active_index, _idx), do: ""
 
   defp in_selected_range?(nil, _idx), do: false
   defp in_selected_range?({from, to}, idx), do: idx >= from and idx <= to

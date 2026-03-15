@@ -11,6 +11,7 @@ defmodule Langu.Content.Source do
     field :language, :string
     field :thumbnail_url, :string
     field :audio_url, :string
+    field :level, :string
 
     belongs_to :user, Langu.Accounts.User
     has_one :transcript, Langu.Content.Transcript
@@ -20,9 +21,9 @@ defmodule Langu.Content.Source do
 
   def changeset(source, attrs) do
     source
-    |> cast(attrs, [:url, :type, :title, :description, :duration, :language, :thumbnail_url, :audio_url])
+    |> cast(attrs, [:url, :type, :title, :description, :duration, :language, :thumbnail_url, :audio_url, :level])
     |> validate_required([:url, :type])
-    |> validate_inclusion(:type, ~w(youtube podcast))
+    |> validate_inclusion(:type, ~w(youtube podcast ai))
     |> unique_constraint(:url)
   end
 end

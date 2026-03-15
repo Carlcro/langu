@@ -58,6 +58,7 @@ defmodule LanguWeb.Router do
       live "/library", PlayerLive.Index, :index
       live "/player/:id", PlayerLive.Show, :show
       live "/practice", PracticeLive.Index, :index
+      live "/create", AILive.Create, :new
     end
 
     post "/users/update-password", UserSessionController, :update_password

@@ -2,6 +2,13 @@ const Player = {
   mounted() {
     this.player = null
     this.tickInterval = null
+    this.timestamps = [] // [[start, end], ...]
+    this.lastActiveIdx = null
+
+    // Receive segment timestamps from server
+    this.handleEvent("segment_timestamps", ({ timestamps }) => {
+      this.timestamps = timestamps
+    })
 
     // Load YouTube IFrame API
     if (!window.YT) {
@@ -31,7 +38,6 @@ const Player = {
   },
 
   initPlayer(videoId) {
-    // Wait for YT API to be ready
     const init = () => {
       if (this.player) {
         this.player.destroy()
@@ -68,11 +74,9 @@ const Player = {
   },
 
   onStateChange(event) {
-    // YT.PlayerState: PLAYING=1, PAUSED=2, ENDED=0
     const state = event.data
 
     if (state === 1) {
-      // Playing - start sending time updates
       this.startTicking()
       this.pushEvent("player_state", { state: "playing" })
     } else if (state === 2) {
@@ -84,10 +88,42 @@ const Player = {
     }
   },
 
-  scrollToActive() {
-    const active = document.querySelector("[data-active='true']")
-    if (active) {
-      active.scrollIntoView({ behavior: "smooth", block: "center" })
+  highlightWord(time) {
+    // Binary search for the active segment
+    let activeIdx = null
+    const ts = this.timestamps
+    let lo = 0, hi = ts.length - 1
+
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1
+      if (time >= ts[mid][0] && time < ts[mid][1]) {
+        activeIdx = mid
+        break
+      } else if (time < ts[mid][0]) {
+        hi = mid - 1
+      } else {
+        lo = mid + 1
+      }
+    }
+
+    if (activeIdx === this.lastActiveIdx) return
+    this.lastActiveIdx = activeIdx
+
+    // Remove previous highlight
+    const prev = document.querySelector("[data-active='true']")
+    if (prev) {
+      prev.setAttribute("data-active", "false")
+      prev.classList.remove("bg-primary", "text-primary-content")
+    }
+
+    // Add new highlight
+    if (activeIdx !== null) {
+      const el = document.querySelector(`[data-seg-idx='${activeIdx}']`)
+      if (el) {
+        el.setAttribute("data-active", "true")
+        el.classList.add("bg-primary", "text-primary-content")
+        el.scrollIntoView({ behavior: "smooth", block: "center" })
+      }
     }
   },
 
@@ -96,10 +132,9 @@ const Player = {
     this.tickInterval = setInterval(() => {
       if (this.player && this.player.getCurrentTime) {
         const time = this.player.getCurrentTime()
-        this.pushEvent("time_update", { time: time })
-        this.scrollToActive()
+        this.highlightWord(time)
       }
-    }, 100) // 10 updates per second for smooth karaoke
+    }, 50) // 20fps for smooth highlighting
   },
 
   stopTicking() {

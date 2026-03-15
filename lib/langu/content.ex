@@ -16,6 +16,32 @@ defmodule Langu.Content do
     |> Repo.all()
   end
 
+  def list_all_sources(filters \\ %{}) do
+    Source
+    |> apply_filters(filters)
+    |> order_by(desc: :inserted_at)
+    |> preload(:user)
+    |> Repo.all()
+  end
+
+  defp apply_filters(query, filters) do
+    query
+    |> maybe_filter_level(filters)
+    |> maybe_filter_type(filters)
+  end
+
+  defp maybe_filter_level(query, %{level: level}) when level in ~w(A1 A2 B1 B2 C1 C2) do
+    where(query, level: ^level)
+  end
+
+  defp maybe_filter_level(query, _), do: query
+
+  defp maybe_filter_type(query, %{type: type}) when type in ~w(youtube podcast ai) do
+    where(query, type: ^type)
+  end
+
+  defp maybe_filter_type(query, _), do: query
+
   def get_source!(id), do: Repo.get!(Source, id)
 
   def get_source_by_url(url), do: Repo.get_by(Source, url: url)
