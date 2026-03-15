@@ -1,30 +1,261 @@
 <Layouts.flash_group flash={@flash} />
-<div class="min-h-screen flex flex-col items-center justify-center px-4">
-  <div class="max-w-2xl text-center space-y-8">
-    <h1 class="text-5xl font-bold">Langu</h1>
-    <p class="text-xl text-base-content/70 text-balance">
-      Learn languages through real content. Follow along with YouTube videos and podcasts
-      with karaoke-style word highlighting, instant translation, and spaced repetition practice.
-    </p>
 
-    <div class="flex gap-4 justify-center">
-      <a href="/users/register" class="btn btn-primary btn-lg">Get Started</a>
-      <a href="/users/log-in" class="btn btn-outline btn-lg">Log In</a>
+<%!-- Hero Section --%>
+<div class="min-h-[85vh] flex flex-col items-center justify-center px-4 relative overflow-hidden">
+  <%!-- Decorative background elements --%>
+  <div class="absolute inset-0 -z-10">
+    <div class="absolute top-20 left-10 w-72 h-72 bg-primary/5 rounded-full blur-3xl"></div>
+    <div class="absolute bottom-20 right-10 w-96 h-96 bg-accent/5 rounded-full blur-3xl"></div>
+  </div>
+
+  <div class="max-w-3xl text-center space-y-6">
+    <div class="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary">
+      <.icon name="hero-sparkles-solid" class="size-4" />
+      Learn languages from real content
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-8 text-left">
-      <div class="card bg-base-200 p-6 space-y-2">
-        <h3 class="font-semibold">Karaoke Mode</h3>
-        <p class="text-sm text-base-content/60">Words highlight in real time as you listen. Click any word to translate it instantly.</p>
+    <h1 class="text-5xl sm:text-6xl font-extrabold tracking-tight leading-tight">
+      Watch. Listen.
+      <span class="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+        Learn.
+      </span>
+    </h1>
+
+    <p class="text-xl text-base-content/60 max-w-2xl mx-auto text-balance leading-relaxed">
+      Turn any YouTube video or podcast into an interactive language lesson.
+      Words highlight as they're spoken. Click to translate. Save to remember.
+    </p>
+
+    <div class="flex flex-col sm:flex-row gap-3 justify-center pt-4">
+      <a href="/users/register" class="btn btn-primary btn-lg gap-2 shadow-lg shadow-primary/25">
+        <.icon name="hero-rocket-launch-solid" class="size-5" />
+        Start Learning Free
+      </a>
+      <a href="/users/log-in" class="btn btn-ghost btn-lg gap-2">
+        Already have an account?
+        <.icon name="hero-arrow-right" class="size-4" />
+      </a>
+    </div>
+  </div>
+</div>
+
+<%!-- How It Works --%>
+<div class="py-24 px-4">
+  <div class="max-w-4xl mx-auto">
+    <div class="text-center mb-16">
+      <h2 class="text-3xl font-bold">Three steps to fluency</h2>
+      <p class="text-base-content/60 mt-3">No textbooks. No boring drills. Just content you actually enjoy.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div class="text-center space-y-4">
+        <div class="mx-auto w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
+          <.icon name="hero-link-solid" class="size-8 text-primary" />
+        </div>
+        <div class="text-4xl font-bold text-primary/20">1</div>
+        <h3 class="text-lg font-semibold -mt-2">Paste a link</h3>
+        <p class="text-sm text-base-content/60">
+          Drop in any YouTube video or podcast URL. We handle the rest automatically.
+        </p>
       </div>
-      <div class="card bg-base-200 p-6 space-y-2">
-        <h3 class="font-semibold">Build Vocabulary</h3>
-        <p class="text-sm text-base-content/60">Save words to your personal deck. See saved words underlined in every transcript.</p>
+
+      <div class="text-center space-y-4">
+        <div class="mx-auto w-16 h-16 rounded-2xl bg-accent/10 flex items-center justify-center">
+          <.icon name="hero-play-solid" class="size-8 text-accent" />
+        </div>
+        <div class="text-4xl font-bold text-accent/20">2</div>
+        <h3 class="text-lg font-semibold -mt-2">Follow along</h3>
+        <p class="text-sm text-base-content/60">
+          Words highlight in real time as you listen. Click any word for an instant translation.
+        </p>
       </div>
-      <div class="card bg-base-200 p-6 space-y-2">
-        <h3 class="font-semibold">Spaced Repetition</h3>
-        <p class="text-sm text-base-content/60">Practice with flashcards using the SM-2 algorithm. Review words right when you need to.</p>
+
+      <div class="text-center space-y-4">
+        <div class="mx-auto w-16 h-16 rounded-2xl bg-success/10 flex items-center justify-center">
+          <.icon name="hero-academic-cap-solid" class="size-8 text-success" />
+        </div>
+        <div class="text-4xl font-bold text-success/20">3</div>
+        <h3 class="text-lg font-semibold -mt-2">Build your vocabulary</h3>
+        <p class="text-sm text-base-content/60">
+          Save words and practice with spaced repetition flashcards. Remember forever.
+        </p>
       </div>
     </div>
   </div>
 </div>
+
+<%!-- Feature Highlights --%>
+<div class="py-24 px-4 bg-base-200/50">
+  <div class="max-w-5xl mx-auto space-y-20">
+    <%!-- Karaoke Mode --%>
+    <div class="flex flex-col md:flex-row items-center gap-10">
+      <div class="flex-1 space-y-4">
+        <div class="inline-flex items-center gap-2 text-sm font-medium text-primary">
+          <.icon name="hero-musical-note-solid" class="size-4" />
+          Karaoke Mode
+        </div>
+        <h3 class="text-2xl font-bold">Words light up as they're spoken</h3>
+        <p class="text-base-content/60 leading-relaxed">
+          Follow along with real-time word highlighting that keeps you in sync with native speakers.
+          Adjust playback speed from 0.5x to 1.5x to match your level.
+          Click any timestamp to jump to that moment.
+        </p>
+      </div>
+      <div class="flex-1 w-full">
+        <div class="rounded-xl bg-base-300 p-6 space-y-3 font-mono text-sm shadow-lg">
+          <div class="flex items-center gap-2 text-base-content/40 text-xs mb-4">
+            <div class="w-3 h-3 rounded-full bg-error/60"></div>
+            <div class="w-3 h-3 rounded-full bg-warning/60"></div>
+            <div class="w-3 h-3 rounded-full bg-success/60"></div>
+            <span class="ml-2">Transcript</span>
+          </div>
+          <p class="text-base-content/40">Bonjour, je m'appelle Marie.</p>
+          <p>
+            <span class="text-base-content/40">Aujourd'hui, nous allons</span>
+            <span class="bg-primary/20 text-primary font-bold px-1 rounded">parler</span>
+            <span class="text-base-content/30">de la cuisine française.</span>
+          </p>
+          <p class="text-base-content/30">C'est un sujet passionnant.</p>
+        </div>
+      </div>
+    </div>
+
+    <%!-- Instant Translation --%>
+    <div class="flex flex-col md:flex-row-reverse items-center gap-10">
+      <div class="flex-1 space-y-4">
+        <div class="inline-flex items-center gap-2 text-sm font-medium text-info">
+          <.icon name="hero-language-solid" class="size-4" />
+          Instant Translation
+        </div>
+        <h3 class="text-2xl font-bold">Click any word, get the meaning</h3>
+        <p class="text-base-content/60 leading-relaxed">
+          No more switching to a dictionary app. Click any word in the transcript to see its
+          translation, pronunciation, and grammar notes instantly.
+          Translations are cached so common words load in milliseconds.
+        </p>
+      </div>
+      <div class="flex-1 w-full">
+        <div class="rounded-xl bg-base-300 p-6 shadow-lg">
+          <div class="flex items-center justify-center">
+            <div class="relative">
+              <span class="text-lg border-b-2 border-dashed border-info cursor-pointer">passionnant</span>
+              <div class="absolute -top-2 left-1/2 -translate-x-1/2 -translate-y-full bg-base-100 rounded-lg shadow-xl p-4 w-56 border border-base-300">
+                <div class="text-xs text-base-content/40 uppercase tracking-wider">French → English</div>
+                <div class="text-lg font-bold mt-1">fascinating</div>
+                <div class="text-sm text-base-content/60 mt-1">/pa.sjɔ.nɑ̃/</div>
+                <div class="text-xs text-base-content/40 mt-2">adjective &middot; exciting, thrilling</div>
+                <div class="mt-3">
+                  <div class="btn btn-xs btn-primary w-full">Save to vocabulary</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <%!-- Spaced Repetition --%>
+    <div class="flex flex-col md:flex-row items-center gap-10">
+      <div class="flex-1 space-y-4">
+        <div class="inline-flex items-center gap-2 text-sm font-medium text-success">
+          <.icon name="hero-arrow-path-solid" class="size-4" />
+          Spaced Repetition
+        </div>
+        <h3 class="text-2xl font-bold">Remember what you learn</h3>
+        <p class="text-base-content/60 leading-relaxed">
+          Saved words enter a flashcard system powered by the SM-2 algorithm (the same one behind Anki).
+          You review words right when you're about to forget them.
+          Your vocabulary grows and sticks.
+        </p>
+      </div>
+      <div class="flex-1 w-full">
+        <div class="rounded-xl bg-base-300 p-6 shadow-lg space-y-3">
+          <div class="flex justify-between items-center text-sm text-base-content/40">
+            <span>Today's practice</span>
+            <span>12 words due</span>
+          </div>
+          <div class="bg-base-100 rounded-lg p-5 text-center space-y-2">
+            <div class="text-2xl font-bold">le chat</div>
+            <div class="text-base-content/40 text-sm">What does this mean?</div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="btn btn-sm btn-error btn-outline">Hard</div>
+            <div class="btn btn-sm btn-warning btn-outline">Good</div>
+            <div class="btn btn-sm btn-success btn-outline">Easy</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%!-- Content Sources --%>
+<div class="py-24 px-4">
+  <div class="max-w-4xl mx-auto">
+    <div class="text-center mb-12">
+      <h2 class="text-3xl font-bold">Learn from content you love</h2>
+      <p class="text-base-content/60 mt-3">Any YouTube video. Any podcast. In any language.</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+      <div class="card bg-base-200 p-8 space-y-4 border border-base-300">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-error/10 flex items-center justify-center">
+            <.icon name="hero-play-solid" class="size-6 text-error" />
+          </div>
+          <div>
+            <h3 class="font-bold text-lg">YouTube Videos</h3>
+            <p class="text-xs text-base-content/40">Instant &middot; Free</p>
+          </div>
+        </div>
+        <p class="text-sm text-base-content/60">
+          Paste any YouTube URL. Captions are fetched automatically with word-level timestamps.
+          No transcription cost, no waiting.
+        </p>
+      </div>
+
+      <div class="card bg-base-200 p-8 space-y-4 border border-base-300">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center">
+            <.icon name="hero-microphone-solid" class="size-6 text-primary" />
+          </div>
+          <div>
+            <h3 class="font-bold text-lg">Podcasts</h3>
+            <p class="text-xs text-base-content/40">AI-powered &middot; Word-level</p>
+          </div>
+        </div>
+        <p class="text-sm text-base-content/60">
+          Paste a podcast or audio URL. We transcribe it with OpenAI Whisper for
+          precise word-level timestamps. Same great experience.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%!-- Bottom CTA --%>
+<div class="py-24 px-4">
+  <div class="max-w-2xl mx-auto text-center space-y-6">
+    <h2 class="text-3xl font-bold">Ready to start learning?</h2>
+    <p class="text-base-content/60 text-lg">
+      Pick a video in your target language, paste the link, and start learning in seconds.
+    </p>
+    <div class="flex flex-col sm:flex-row gap-3 justify-center">
+      <a href="/users/register" class="btn btn-primary btn-lg gap-2 shadow-lg shadow-primary/25">
+        <.icon name="hero-rocket-launch-solid" class="size-5" />
+        Create Free Account
+      </a>
+      <a href="/users/log-in" class="btn btn-ghost btn-lg">
+        Log in
+      </a>
+    </div>
+  </div>
+</div>
+
+<%!-- Footer --%>
+<footer class="py-8 px-4 border-t border-base-300">
+  <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-base-content/40">
+    <div class="font-semibold text-base-content/60">Langu</div>
+    <div>Language learning through real content</div>
+  </div>
+</footer>

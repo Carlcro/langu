@@ -78,6 +78,16 @@ defmodule Langu.Accounts do
     %User{}
     |> User.email_changeset(attrs)
     |> Repo.insert()
+    |> case do
+      {:ok, user} ->
+        # Auto-confirm user on registration
+        user
+        |> User.confirm_changeset()
+        |> Repo.update()
+
+      error ->
+        error
+    end
   end
 
   ## Settings
@@ -271,6 +281,16 @@ defmodule Langu.Accounts do
     {encoded_token, user_token} = UserToken.build_email_token(user, "login")
     Repo.insert!(user_token)
     UserNotifier.deliver_login_instructions(user, magic_link_url_fun.(encoded_token))
+  end
+
+  @doc """
+  Creates a login token for the user without sending an email.
+  Returns the encoded token string.
+  """
+  def create_login_token(%User{} = user) do
+    {encoded_token, user_token} = UserToken.build_email_token(user, "login")
+    Repo.insert!(user_token)
+    encoded_token
   end
 
   @doc """
