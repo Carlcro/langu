@@ -5,7 +5,7 @@ defmodule Langu.Content.Podcast do
 
   alias Langu.Content.Whisper
 
-  @max_file_size 25 * 1024 * 1024
+  @max_file_size 200 * 1024 * 1024
 
   @doc """
   Downloads audio from a URL, saves to dest_path, and transcribes.
@@ -45,7 +45,7 @@ defmodule Langu.Content.Podcast do
   defp validate_size(path) do
     case File.stat(path) do
       {:ok, %{size: size}} when size > @max_file_size ->
-        {:error, "Audio file too large (#{div(size, 1_048_576)}MB). Max 25MB for now."}
+        {:error, "Audio file too large (#{div(size, 1_048_576)}MB). Max 200MB."}
 
       {:ok, _} ->
         :ok

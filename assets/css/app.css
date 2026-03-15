@@ -103,3 +103,13 @@
 [data-phx-session], [data-phx-teleported-src] { display: contents }
 
 /* This file is for your main application CSS */
+
+/* Player focus mode — line opacity managed by JS */
+[data-view-mode="focus"] .transcript-line {
+  transition: opacity 0.35s ease-out;
+}
+
+/* Active word gets bolder treatment in focus mode */
+[data-view-mode="focus"] [data-active="true"] {
+  font-weight: 700;
+}

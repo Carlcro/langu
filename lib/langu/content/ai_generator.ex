@@ -24,6 +24,7 @@ defmodule Langu.Content.AIGenerator do
     else
       topic = opts[:topic] || "daily life"
       level = opts[:level] || "A2"
+      content_type = opts[:content_type] || "dialogue"
       language = opts[:language] || "French"
       lang_code = opts[:lang_code] || "fr"
       grammar_focus = opts[:grammar_focus]
@@ -32,13 +33,10 @@ defmodule Langu.Content.AIGenerator do
       source_id = opts[:source_id]
 
       with {:ok, %{title: title, lines: lines}} <-
-             generate_dialogue_script(topic, level, language, grammar_focus, api_key),
-           {:ok, audio_path, audio_url} <-
-             generate_dialogue_audio(lines, voice1, voice2, source_id, api_key),
-           {:ok, whisper_segments} <- Whisper.transcribe(audio_path) do
-        # Build the full script text from lines for alignment
+             generate_script(topic, level, language, grammar_focus, content_type, api_key),
+           {:ok, audio_path, audio_url, segments} <-
+             generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key) do
         script = Enum.map_join(lines, " ", & &1["text"])
-        segments = align_script_with_timestamps(script, whisper_segments)
 
         {:ok,
          %{
@@ -56,26 +54,28 @@ defmodule Langu.Content.AIGenerator do
 
   # --- Script Generation ---
 
-  defp generate_dialogue_script(topic, level, language, grammar_focus, api_key) do
+  defp generate_script(topic, level, language, grammar_focus, content_type, api_key) do
     grammar_hint =
       if grammar_focus && grammar_focus != "" do
-        "The dialogue should naturally incorporate practice of: #{grammar_focus}. "
+        "The content should naturally incorporate practice of: #{grammar_focus}. "
       else
         ""
       end
 
     level_guidelines = level_description(level)
+    type_instructions = content_type_instructions(content_type)
 
     prompt = """
-    Create a #{language} dialogue about "#{topic}" at CEFR level #{level}.
+    Create a #{language} #{content_type_label(content_type)} about "#{topic}" at CEFR level #{level}.
 
     #{level_guidelines}
 
     #{grammar_hint}
 
-    Requirements:
-    - Write a natural conversation between two speakers (speaker_1 and speaker_2)
-    - The dialogue should be 2-4 minutes when spoken
+    #{type_instructions}
+
+    General requirements:
+    - The content should be 2-4 minutes when spoken
     - Use vocabulary and grammar appropriate for #{level} learners
     - Make the content interesting and engaging
     - Include some repetition of key phrases for learning reinforcement
@@ -86,10 +86,9 @@ defmodule Langu.Content.AIGenerator do
 
     Respond in JSON with exactly these fields:
     - "title": a short, descriptive title in English (max 60 chars)
-    - "lines": an array of objects, each with "speaker" (either "speaker_1" or "speaker_2") and "text" (the spoken line)
+    - "lines": an array of objects, each with "speaker" and "text" (the spoken line)
 
-    Example format:
-    {"title": "At the Bakery", "lines": [{"speaker": "speaker_1", "text": "Bonjour, je voudrais une baguette."}, {"speaker": "speaker_2", "text": "Bien sûr ! Autre chose ?"}]}
+    #{speaker_format_instructions(content_type)}
 
     Respond with ONLY the JSON object, no markdown.
     """
@@ -100,7 +99,7 @@ defmodule Langu.Content.AIGenerator do
         %{
           "role" => "system",
           "content" =>
-            "You are an expert #{language} language teacher who creates engaging, level-appropriate dialogues. Respond only with valid JSON."
+            "You are an expert #{language} language teacher who creates engaging, level-appropriate content for language learners. Respond only with valid JSON."
         },
         %{"role" => "user", "content" => prompt}
       ],
@@ -145,14 +144,15 @@ defmodule Langu.Content.AIGenerator do
     end
   end
 
-  # --- Dialogue Audio Generation ---
+  # --- Dialogue Audio Generation + Per-Line Whisper Alignment ---
 
-  defp generate_dialogue_audio(lines, voice1, voice2, source_id, api_key) do
+  defp generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key) do
     tmp_dir = System.tmp_dir!()
     run_id = System.unique_integer([:positive])
+    silence_s = @silence_ms / 1000
 
-    # Step 1: Generate all TTS lines in parallel
-    line_files =
+    # Step 1: Generate TTS + transcribe each line in parallel
+    line_results =
       lines
       |> Enum.with_index()
       |> Task.async_stream(
@@ -160,41 +160,79 @@ defmodule Langu.Content.AIGenerator do
           voice = if line["speaker"] == "speaker_1", do: voice1, else: voice2
           path = Path.join(tmp_dir, "langu_line_#{run_id}_#{index}.mp3")
           :ok = generate_tts_line(line["text"], voice, path, api_key)
-          {index, path}
+
+          # Transcribe this individual line for word-level timestamps
+          {:ok, whisper_segments} = Whisper.transcribe(path)
+
+          # Get audio duration via ffprobe
+          duration = get_audio_duration(path)
+
+          # Align script words with Whisper output for this line
+          aligned = align_script_with_timestamps(line["text"], whisper_segments)
+
+          {index, path, aligned, duration}
         end,
         max_concurrency: 5,
-        timeout: 120_000
+        timeout: 180_000
       )
       |> Enum.map(fn {:ok, result} -> result end)
-      |> Enum.sort_by(fn {index, _} -> index end)
-      |> Enum.map(fn {_, path} -> path end)
+      |> Enum.sort_by(fn {index, _, _, _} -> index end)
 
-    # Step 2: Generate silence file
+    # Step 2: Calculate cumulative offsets and merge all segments
+    {all_segments, _} =
+      Enum.reduce(line_results, {[], 0.0}, fn {_index, _path, segments, duration}, {acc, offset} ->
+        # Offset each segment's timestamps by the cumulative position
+        offset_segments =
+          Enum.map(segments, fn seg ->
+            %{seg | start_time: seg.start_time + offset, end_time: seg.end_time + offset}
+          end)
+
+        # Re-number positions
+        numbered =
+          Enum.with_index(offset_segments, length(acc))
+          |> Enum.map(fn {seg, pos} -> %{seg | position: pos} end)
+
+        # Next line starts after this line's duration + silence gap
+        {acc ++ numbered, offset + duration + silence_s}
+      end)
+
+    # Step 3: Generate silence file and stitch audio
+    line_files = Enum.map(line_results, fn {_, path, _, _} -> path end)
     silence_path = Path.join(tmp_dir, "langu_silence_#{run_id}.mp3")
     generate_silence(@silence_ms, silence_path)
 
-    # Step 3: Interleave lines with silence gaps
-    files_with_silence =
-      line_files
-      |> Enum.intersperse(silence_path)
+    files_with_silence = Enum.intersperse(line_files, silence_path)
 
-    # Step 4: Stitch with ffmpeg
     dest = Podcast.audio_dest_path(source_id, "mp3")
     File.mkdir_p!(Path.dirname(dest))
 
     case stitch_audio(files_with_silence, dest) do
       :ok ->
-        # Cleanup temp files
         Enum.each(line_files, &File.rm/1)
         File.rm(silence_path)
-
         audio_url = Podcast.audio_url_path(source_id, "mp3")
-        {:ok, dest, audio_url}
+        {:ok, dest, audio_url, all_segments}
 
       {:error, reason} ->
         Enum.each(line_files, &File.rm/1)
         File.rm(silence_path)
         {:error, reason}
+    end
+  end
+
+  defp get_audio_duration(path) do
+    case System.cmd("ffprobe", [
+           "-v", "error",
+           "-show_entries", "format=duration",
+           "-of", "default=noprint_wrappers=1:nokey=1",
+           path
+         ], stderr_to_stdout: true) do
+      {output, 0} ->
+        output |> String.trim() |> String.to_float()
+
+      _ ->
+        # Fallback: estimate 3 seconds
+        3.0
     end
   end
 
@@ -259,6 +297,63 @@ defmodule Langu.Content.AIGenerator do
         File.rm(concat_file)
         {:error, "ffmpeg failed (exit #{code}): #{String.slice(output, 0, 200)}"}
     end
+  end
+
+  # --- Content Type Instructions ---
+
+  defp content_type_label("dialogue"), do: "dialogue"
+  defp content_type_label("interview"), do: "interview"
+  defp content_type_label("debate"), do: "debate"
+  defp content_type_label("story"), do: "story"
+  defp content_type_label("news"), do: "news bulletin"
+  defp content_type_label("monologue"), do: "monologue"
+  defp content_type_label(_), do: "dialogue"
+
+  defp content_type_instructions("dialogue") do
+    "Write a natural conversation between two people (speaker_1 and speaker_2). " <>
+      "They should take turns speaking naturally, with questions and responses."
+  end
+
+  defp content_type_instructions("interview") do
+    "Write an interview where speaker_1 is the host/interviewer and speaker_2 is the guest/expert. " <>
+      "The host asks questions and the guest provides interesting answers. " <>
+      "The host should introduce the topic at the beginning."
+  end
+
+  defp content_type_instructions("debate") do
+    "Write a debate where speaker_1 and speaker_2 have opposing views on the topic. " <>
+      "Each speaker should present arguments, counter-arguments, and express agreement or disagreement. " <>
+      "Keep it respectful but with clear differences of opinion."
+  end
+
+  defp content_type_instructions("story") do
+    "Write a short narrative story told by a single narrator (speaker_1 only). " <>
+      "Break the story into natural paragraphs, each as a separate line. " <>
+      "Include a beginning, middle, and end. Make it vivid and engaging."
+  end
+
+  defp content_type_instructions("news") do
+    "Write a news bulletin read by a single news anchor (speaker_1 only). " <>
+      "Break it into separate news items or paragraphs, each as a separate line. " <>
+      "Use a formal but clear tone. Include who, what, where, when details."
+  end
+
+  defp content_type_instructions("monologue") do
+    "Write an instructional or descriptive monologue by a single speaker (speaker_1 only). " <>
+      "Break it into natural sections, each as a separate line. " <>
+      "The speaker explains, describes, or gives advice about the topic step by step."
+  end
+
+  defp content_type_instructions(_), do: content_type_instructions("dialogue")
+
+  defp speaker_format_instructions(type) when type in ~w(story news monologue) do
+    ~s(Use "speaker_1" for all lines since this is a single-voice format.\n) <>
+      ~s(Example: {"title": "A Day in Paris", "lines": [{"speaker": "speaker_1", "text": "Il était une fois..."}, {"speaker": "speaker_1", "text": "Le lendemain matin..."}]})
+  end
+
+  defp speaker_format_instructions(_type) do
+    ~s(Use "speaker_1" and "speaker_2" for the two speakers.\n) <>
+      ~s(Example: {"title": "At the Bakery", "lines": [{"speaker": "speaker_1", "text": "Bonjour, je voudrais une baguette."}, {"speaker": "speaker_2", "text": "Bien sûr ! Autre chose ?"}]})
   end
 
   # --- Level Descriptions ---

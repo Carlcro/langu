@@ -18,14 +18,30 @@ defmodule Langu.Content.Whisper do
     if is_nil(api_key) or api_key == "" do
       {:error, "OPENAI_API_KEY not set"}
     else
-      language = Keyword.get(opts, :language)
       file_size = File.stat!(audio_path).size
 
       if file_size > @max_file_size do
-        {:error, "Audio file too large (#{div(file_size, 1_048_576)}MB). OpenAI Whisper limit is 25MB. Try a shorter episode or install ffmpeg for chunking support."}
+        # Auto-chunk large files with ffmpeg
+        Langu.Content.AudioChunker.chunk_and_transcribe(audio_path, opts)
       else
+        language = Keyword.get(opts, :language)
         do_transcribe(audio_path, api_key, language)
       end
+    end
+  end
+
+  @doc """
+  Transcribes a single audio file without size checking or chunking.
+  Used by AudioChunker for individual chunks.
+  """
+  def transcribe_single(audio_path, opts \\ []) do
+    api_key = System.get_env("OPENAI_API_KEY")
+
+    if is_nil(api_key) or api_key == "" do
+      {:error, "OPENAI_API_KEY not set"}
+    else
+      language = Keyword.get(opts, :language)
+      do_transcribe(audio_path, api_key, language)
     end
   end
 

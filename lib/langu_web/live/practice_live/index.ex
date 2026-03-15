@@ -68,6 +68,13 @@ defmodule LanguWeb.PracticeLive.Index do
       <div class="space-y-6 max-w-lg mx-auto">
         <.header>
           Practice
+          <:actions>
+            <%= if @all_words != [] do %>
+              <.link href={~p"/vocabulary/export"} class="btn btn-sm btn-outline gap-1.5">
+                <.icon name="hero-arrow-down-tray" class="size-4" /> Export for Anki
+              </.link>
+            <% end %>
+          </:actions>
           <:subtitle>
             <%= if @session_done do %>
               All caught up!

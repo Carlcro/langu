@@ -4,7 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Langu is a Phoenix 1.8 web application using Elixir ~> 1.15, PostgreSQL (via postgrex + ecto_sql), LiveView 1.1, Tailwind CSS v4 with daisyUI, and Bandit HTTP server.
+Langu is a Phoenix 1.8 web application for language learning through immersion content. Users watch YouTube videos, listen to podcasts, or generate AI content — all with real-time karaoke word highlighting, click-to-translate, vocabulary saving, and spaced repetition practice.
+
+Built with Elixir ~> 1.15, PostgreSQL (via postgrex + ecto_sql), LiveView 1.1, Tailwind CSS v4 with daisyUI, and Bandit HTTP server.
+
+**Deployed at:** https://langu.fly.dev (Fly.io, Frankfurt region)
 
 ## Common Commands
 
@@ -19,6 +23,14 @@ mix format             # Format all Elixir files
 mix precommit          # Run before committing: compile (warnings as errors) + format + test
 ```
 
+### Deployment
+
+```bash
+fly deploy             # Deploy to Fly.io (builds Docker image remotely)
+fly logs --app langu   # View production logs
+fly secrets set KEY=val --app langu   # Set environment variables
+```
+
 ## Architecture
 
 - **`lib/langu/`** — Domain/business logic layer (OTP app, Repo, Mailer)
@@ -28,29 +40,49 @@ mix precommit          # Run before committing: compile (warnings as errors) + f
 - **`lib/langu_web/components/layouts.ex`** — Layout components including `<Layouts.app>`, `<Layouts.flash_group>`, `<Layouts.theme_toggle>`
 - **`config/`** — Environment configs; production uses `runtime.exs` with env vars (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`)
 - **`assets/css/app.css`** — Tailwind v4 config (no tailwind.config.js), daisyUI plugin, custom themes
-- **`assets/js/app.js`** — LiveView JS setup, hooks (Player), topbar; all JS must go through this bundle
-- **`assets/js/hooks/`** — LiveView Hook modules (e.g. `player.js` for YouTube iframe control)
+- **`assets/js/app.js`** — LiveView JS setup, hooks (Player, AudioPlayer, WordSelect), topbar; all JS must go through this bundle
+- **`assets/js/hooks/`** — LiveView Hook modules (`player.js` for YouTube, `audio_player.js` for podcasts/AI, `word_select.js` for click/drag translation)
 - **`test/support/conn_case.ex`** — HTTP test helper; **`data_case.ex`** — DB test helper with sandbox
 
 ### Contexts
 
-- **`Langu.Accounts`** — User auth (email/password via `phx.gen.auth`, pbkdf2, token-based sessions)
-- **`Langu.Content`** — Sources (YouTube/podcast URLs), Transcripts (status-tracked), Segments (word-level timestamps)
-- **`Langu.Content.YouTube`** — Downloads audio via yt-dlp (Python), delegates transcription to Whisper
-- **`Langu.Content.Whisper`** — OpenAI Whisper API integration for word-level transcription (~50ms accuracy)
-- **`Langu.Vocabulary`** — Translations (global cache, unique per word+language pair), SavedWords (per-user deck with SM-2 spaced repetition)
+- **`Langu.Accounts`** — User auth (passwordless magic link via `phx.gen.auth`, pbkdf2, token-based sessions). Auto-confirms on registration (no mailer needed in prod).
+- **`Langu.Content`** — Sources (YouTube/podcast/AI), Transcripts (status-tracked), Segments (word-level timestamps)
+- **`Langu.Content.YouTube`** — Fetches captions from YouTube page HTML, downloads audio via yt-dlp (Python), transcribes with Whisper
+- **`Langu.Content.Podcast`** — Downloads podcast audio from direct URLs, transcribes with Whisper. Supports RSS feed parsing to browse episodes.
+- **`Langu.Content.Whisper`** — OpenAI Whisper API for word-level transcription (~50ms accuracy). Auto-chunks files >25MB via AudioChunker.
+- **`Langu.Content.AudioChunker`** — Splits large audio with ffmpeg, transcribes each chunk, merges timestamps with correct offsets.
+- **`Langu.Content.AIGenerator`** — Generates content using GPT-4o-mini (script) + OpenAI TTS (audio) + Whisper (alignment). Supports 6 content types: Dialogue, Interview, Debate (two voices), Story, News, Monologue (one voice). Per-line Whisper alignment for accurate karaoke sync.
+- **`Langu.Content.LevelDetector`** — Auto-detects CEFR level (A1-C2) from transcript text using GPT-4o-mini.
+- **`Langu.Content.RSS`** — Parses podcast RSS feeds to extract episode list with titles, audio URLs, duration.
+- **`Langu.Vocabulary`** — Translations (global DB cache, unique per word+language pair via GPT-4o-mini), SavedWords (per-user deck with SM-2 spaced repetition)
+- **`Langu.Vocabulary.Translator`** — GPT-4o-mini translation with pronunciation and grammar notes. Results cached in translations table.
+- **`Langu.Vocabulary.AnkiExport`** — Exports saved vocabulary as Anki-compatible TSV files.
 
 ### External Dependencies
 
-- **yt-dlp** (Python, `pip install yt-dlp`) — YouTube audio/metadata extraction
-- **OpenAI Whisper API** — Transcription with word-level timestamps; key in `.env` as `OPENAI_API_KEY`
-- **ffmpeg** — Required for audio chunking if files exceed 25MB Whisper limit (not yet installed)
+- **yt-dlp** (Python, `pip install yt-dlp`) — YouTube audio/metadata extraction. Use `python3` on Linux, `python` on Windows.
+- **OpenAI API** — Whisper (transcription), GPT-4o-mini (translation, script generation, level detection), TTS (text-to-speech); key in `.env` as `OPENAI_API_KEY`
+- **ffmpeg** — Audio chunking (>25MB files), silence generation, audio stitching for AI dialogue, audio clip extraction
 
 ### Key Routes
 
-- `/library` — Content library, paste URLs to add sources (authenticated)
-- `/player/:id` — Karaoke player with transcript sync (authenticated)
+- `/` — Landing page (redirects logged-in users to `/library`)
+- `/library` — Shared content library with CEFR level and type filters. All users see all content.
+- `/player/:id` — Karaoke player with transcript sync, click/drag word translation, vocabulary saving
+- `/create` — AI content generator (topic, level, content type, voice selection)
+- `/practice` — SM-2 spaced repetition flashcards for saved vocabulary
+- `/vocabulary/export` — Download saved words as Anki-compatible TSV
 - `/users/register`, `/users/log-in`, `/users/settings` — Auth pages
+
+### Key Features
+
+- **Karaoke highlighting** — Client-side JS binary search on word timestamps, synced to YouTube iframe or HTML5 audio player
+- **Word/phrase translation** — Click a word or drag to select a phrase. GPT-4o-mini translates with pronunciation and grammar notes. Cached in DB.
+- **Vocabulary saving** — Save/unsave words from translation tooltip. Saved words underlined in transcript.
+- **AI content generation** — 6 content types, two-voice dialogue with parallel TTS + per-line Whisper alignment, ffmpeg audio stitching with silence gaps
+- **Large file support** — Audio files >25MB auto-chunked with ffmpeg for Whisper transcription (up to 200MB)
+- **Anki export** — Download saved vocabulary as TSV with HTML-formatted back cards
 
 ## Key Conventions
 

@@ -4,6 +4,7 @@ const Player = {
     this.tickInterval = null
     this.timestamps = [] // [[start, end], ...]
     this.lastActiveIdx = null
+    this.lastLineIdx = null
 
     // Receive segment timestamps from server
     this.handleEvent("segment_timestamps", ({ timestamps }) => {
@@ -109,20 +110,39 @@ const Player = {
     if (activeIdx === this.lastActiveIdx) return
     this.lastActiveIdx = activeIdx
 
-    // Remove previous highlight
+    // Remove previous word highlight
     const prev = document.querySelector("[data-active='true']")
     if (prev) {
       prev.setAttribute("data-active", "false")
       prev.classList.remove("bg-primary", "text-primary-content")
     }
 
-    // Add new highlight
+    // Add new word highlight
     if (activeIdx !== null) {
       const el = document.querySelector(`[data-seg-idx='${activeIdx}']`)
       if (el) {
         el.setAttribute("data-active", "true")
         el.classList.add("bg-primary", "text-primary-content")
-        el.scrollIntoView({ behavior: "smooth", block: "center" })
+
+        // Line-level dimming in focus mode (pure client-side)
+        const page = document.getElementById("player-page")
+        const isFocus = page && page.dataset.viewMode === "focus"
+        const newLine = el.closest("[data-line-idx]")
+
+        if (isFocus && newLine) {
+          const lineIdx = newLine.dataset.lineIdx
+          if (lineIdx !== this.lastLineIdx) {
+            this.lastLineIdx = lineIdx
+            const allLines = document.querySelectorAll(".transcript-line")
+            allLines.forEach(l => {
+              l.style.opacity = l.dataset.lineIdx === lineIdx ? "1" : "0.1"
+            })
+          }
+        }
+
+        // Scroll: in focus mode center the line, in split mode keep word visible
+        const target = isFocus ? (newLine || el) : el
+        target.scrollIntoView({ behavior: "smooth", block: isFocus ? "center" : "nearest" })
       }
     }
   },

@@ -13,6 +13,14 @@ defmodule LanguWeb.AILive.Create do
     {"Fable (male)", "fable"},
     {"Onyx (male)", "onyx"}
   ]
+  @content_types [
+    {"Dialogue", "dialogue"},
+    {"Interview", "interview"},
+    {"Debate", "debate"},
+    {"Story", "story"},
+    {"News Bulletin", "news"},
+    {"Monologue", "monologue"}
+  ]
 
   def mount(_params, _session, socket) do
     {:ok,
@@ -22,6 +30,7 @@ defmodule LanguWeb.AILive.Create do
          to_form(%{
            "topic" => "",
            "level" => "A2",
+           "content_type" => "dialogue",
            "language" => "French",
            "lang_code" => "fr",
            "grammar_focus" => "",
@@ -31,7 +40,8 @@ defmodule LanguWeb.AILive.Create do
        generating: false,
        status_message: nil,
        levels: @levels,
-       voices: @voices
+       voices: @voices,
+       content_types: @content_types
      )}
   end
 
@@ -40,7 +50,8 @@ defmodule LanguWeb.AILive.Create do
   end
 
   def handle_event("generate", params, socket) do
-    socket = assign(socket, generating: true, status_message: "Generating dialogue...")
+    type_label = content_type_label(params["content_type"])
+    socket = assign(socket, generating: true, status_message: "Generating #{type_label}...")
     send(self(), {:do_generate, params, socket.assigns.current_scope.user})
     {:noreply, socket}
   end
@@ -56,6 +67,7 @@ defmodule LanguWeb.AILive.Create do
     opts = [
       topic: params["topic"],
       level: params["level"],
+      content_type: params["content_type"],
       language: params["language"],
       lang_code: params["lang_code"],
       grammar_focus: params["grammar_focus"],
@@ -96,6 +108,17 @@ defmodule LanguWeb.AILive.Create do
     end
   end
 
+  defp two_voices?(content_type) do
+    content_type in ~w(dialogue interview debate)
+  end
+
+  defp content_type_label(type) do
+    case Enum.find(@content_types, fn {_, v} -> v == type end) do
+      {label, _} -> label
+      _ -> "content"
+    end
+  end
+
   def render(assigns) do
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope}>
@@ -103,11 +126,36 @@ defmodule LanguWeb.AILive.Create do
         <.header>
           Create with AI
           <:subtitle>
-            Generate a two-voice dialogue tailored to your level and interests
+            Generate custom listening practice tailored to your level and interests
           </:subtitle>
         </.header>
 
         <.form for={@form} phx-submit="generate" phx-change="validate" class="space-y-6">
+          <%!-- Content Type --%>
+          <div class="form-control">
+            <label class="label"><span class="label-text font-medium">Content Type</span></label>
+            <div class="grid grid-cols-3 gap-2">
+              <label
+                :for={{label, value} <- @content_types}
+                class={[
+                  "btn btn-sm",
+                  @form[:content_type].value == value && "btn-primary",
+                  @form[:content_type].value != value && "btn-outline"
+                ]}
+              >
+                <input
+                  type="radio"
+                  name="content_type"
+                  value={value}
+                  checked={@form[:content_type].value == value}
+                  class="hidden"
+                  disabled={@generating}
+                />
+                {label}
+              </label>
+            </div>
+          </div>
+
           <%!-- Topic --%>
           <div class="form-control">
             <label class="label"><span class="label-text font-medium">Topic</span></label>
@@ -115,14 +163,14 @@ defmodule LanguWeb.AILive.Create do
               type="text"
               name="topic"
               value={@form[:topic].value}
-              placeholder="e.g. ordering coffee, visiting the doctor, weekend plans..."
+              placeholder={topic_placeholder(@form[:content_type].value)}
               class="input input-bordered w-full"
               disabled={@generating}
               required
             />
             <label class="label">
               <span class="label-text-alt text-base-content/50">
-                What should the dialogue be about?
+                {topic_hint(@form[:content_type].value)}
               </span>
             </label>
           </div>
@@ -200,9 +248,36 @@ defmodule LanguWeb.AILive.Create do
           </div>
 
           <%!-- Voices --%>
-          <div class="grid grid-cols-2 gap-4">
+          <%= if two_voices?(@form[:content_type].value) do %>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="form-control">
+                <label class="label"><span class="label-text font-medium">Speaker 1</span></label>
+                <select name="voice1" class="select select-bordered" disabled={@generating}>
+                  <option
+                    :for={{label, value} <- @voices}
+                    value={value}
+                    selected={@form[:voice1].value == value}
+                  >
+                    {label}
+                  </option>
+                </select>
+              </div>
+              <div class="form-control">
+                <label class="label"><span class="label-text font-medium">Speaker 2</span></label>
+                <select name="voice2" class="select select-bordered" disabled={@generating}>
+                  <option
+                    :for={{label, value} <- @voices}
+                    value={value}
+                    selected={@form[:voice2].value == value}
+                  >
+                    {label}
+                  </option>
+                </select>
+              </div>
+            </div>
+          <% else %>
             <div class="form-control">
-              <label class="label"><span class="label-text font-medium">Speaker 1</span></label>
+              <label class="label"><span class="label-text font-medium">Voice</span></label>
               <select name="voice1" class="select select-bordered" disabled={@generating}>
                 <option
                   :for={{label, value} <- @voices}
@@ -213,19 +288,7 @@ defmodule LanguWeb.AILive.Create do
                 </option>
               </select>
             </div>
-            <div class="form-control">
-              <label class="label"><span class="label-text font-medium">Speaker 2</span></label>
-              <select name="voice2" class="select select-bordered" disabled={@generating}>
-                <option
-                  :for={{label, value} <- @voices}
-                  value={value}
-                  selected={@form[:voice2].value == value}
-                >
-                  {label}
-                </option>
-              </select>
-            </div>
-          </div>
+          <% end %>
 
           <%!-- Submit --%>
           <button type="submit" class="btn btn-primary w-full" disabled={@generating}>
@@ -233,7 +296,7 @@ defmodule LanguWeb.AILive.Create do
               <span class="loading loading-spinner loading-sm"></span>
               {@status_message || "Generating..."}
             <% else %>
-              <.icon name="hero-sparkles" class="size-5" /> Generate Dialogue
+              <.icon name="hero-sparkles" class="size-5" /> Generate
             <% end %>
           </button>
         </.form>
@@ -241,4 +304,20 @@ defmodule LanguWeb.AILive.Create do
     </Layouts.app>
     """
   end
+
+  defp topic_placeholder("dialogue"), do: "e.g. ordering coffee, weekend plans..."
+  defp topic_placeholder("interview"), do: "e.g. a chef talks about French cuisine..."
+  defp topic_placeholder("debate"), do: "e.g. is social media good or bad?..."
+  defp topic_placeholder("story"), do: "e.g. a cat's adventure in Paris..."
+  defp topic_placeholder("news"), do: "e.g. a new museum opening, a sports event..."
+  defp topic_placeholder("monologue"), do: "e.g. how to make crêpes, travel tips for Lyon..."
+  defp topic_placeholder(_), do: "e.g. ordering coffee..."
+
+  defp topic_hint("dialogue"), do: "Two people having a natural conversation"
+  defp topic_hint("interview"), do: "A host interviews a guest about the topic"
+  defp topic_hint("debate"), do: "Two people disagree and present opposing views"
+  defp topic_hint("story"), do: "A short narrative read by one voice"
+  defp topic_hint("news"), do: "A news anchor reports on the topic"
+  defp topic_hint("monologue"), do: "Someone explains or describes something"
+  defp topic_hint(_), do: ""
 end

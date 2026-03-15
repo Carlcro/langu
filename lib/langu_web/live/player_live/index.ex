@@ -26,7 +26,7 @@ defmodule LanguWeb.PlayerLive.Index do
      |> allow_upload(:audio_file,
        accept: ~w(audio/*),
        max_entries: 1,
-       max_file_size: 40 * 1024 * 1024
+       max_file_size: 200 * 1024 * 1024
      )}
   end
 
@@ -566,7 +566,7 @@ defmodule LanguWeb.PlayerLive.Index do
     "#{mins}:#{String.pad_leading(Integer.to_string(secs), 2, "0")}"
   end
 
-  defp upload_error_to_string(:too_large), do: "File is too large (max 25MB)"
+  defp upload_error_to_string(:too_large), do: "File is too large (max 200MB)"
   defp upload_error_to_string(:not_accepted), do: "Invalid file type"
   defp upload_error_to_string(:too_many_files), do: "Only one file at a time"
   defp upload_error_to_string(err), do: inspect(err)
