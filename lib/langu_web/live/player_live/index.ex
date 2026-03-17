@@ -2,10 +2,7 @@ defmodule LanguWeb.PlayerLive.Index do
   use LanguWeb, :live_view
 
   alias Langu.Content
-  alias Langu.Content.YouTube
-  alias Langu.Content.Podcast
-  alias Langu.Content.RSS
-  alias Langu.Content.LevelDetector
+  alias Langu.Content.{YouTube, Podcast, RSS, LevelDetector, ContentWorker}
 
   def mount(_params, _session, socket) do
     sources = Content.list_all_sources()
@@ -21,7 +18,8 @@ defmodule LanguWeb.PlayerLive.Index do
        feed_url: nil,
        filter_level: nil,
        filter_type: nil,
-       show_add_form: false
+       show_add_form: false,
+       editing_title: nil
      )
      |> allow_upload(:audio_file,
        accept: ~w(audio/*),
@@ -61,9 +59,11 @@ defmodule LanguWeb.PlayerLive.Index do
       "youtube" ->
         case Content.get_source_by_url(url) do
           nil ->
-            socket = assign(socket, loading: true)
-            send(self(), {:fetch_youtube, url, user})
-            {:noreply, socket}
+            ContentWorker.process_youtube(user, url)
+            {:noreply,
+             socket
+             |> assign(show_add_form: false)
+             |> put_flash(:info, "Processing YouTube video in the background...")}
 
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}
@@ -72,9 +72,11 @@ defmodule LanguWeb.PlayerLive.Index do
       "podcast" ->
         case Content.get_source_by_url(url) do
           nil ->
-            socket = assign(socket, loading: true)
-            send(self(), {:fetch_podcast, url, user})
-            {:noreply, socket}
+            ContentWorker.process_podcast(user, url)
+            {:noreply,
+             socket
+             |> assign(show_add_form: false)
+             |> put_flash(:info, "Processing podcast in the background...")}
 
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}
@@ -92,9 +94,11 @@ defmodule LanguWeb.PlayerLive.Index do
 
     case Content.get_source_by_url(audio_url) do
       nil ->
-        socket = assign(socket, loading: true, feed_episodes: nil)
-        send(self(), {:fetch_podcast_episode, audio_url, title, user})
-        {:noreply, socket}
+        ContentWorker.process_podcast(user, audio_url, title)
+        {:noreply,
+         socket
+         |> assign(feed_episodes: nil)
+         |> put_flash(:info, "Processing \"#{title}\" in the background...")}
 
       existing ->
         {:noreply,
@@ -106,6 +110,23 @@ defmodule LanguWeb.PlayerLive.Index do
 
   def handle_event("close_feed", _params, socket) do
     {:noreply, assign(socket, feed_episodes: nil, feed_url: nil)}
+  end
+
+  # --- Title editing ---
+
+  def handle_event("edit_title", %{"id" => id}, socket) do
+    {:noreply, assign(socket, editing_title: String.to_integer(id))}
+  end
+
+  def handle_event("cancel_edit_title", _params, socket) do
+    {:noreply, assign(socket, editing_title: nil)}
+  end
+
+  def handle_event("save_title", %{"source_id" => id, "title" => title}, socket) do
+    source = Content.get_source!(String.to_integer(id))
+    {:ok, _} = Content.update_source(source, %{title: String.trim(title)})
+    sources = Content.list_all_sources()
+    {:noreply, assign(socket, editing_title: nil, sources: sources)}
   end
 
   # --- File upload ---
@@ -522,7 +543,7 @@ defmodule LanguWeb.PlayerLive.Index do
           <.link
             :for={source <- @sources}
             navigate={~p"/player/#{source.id}"}
-            class="card bg-base-200 p-4 hover:bg-base-300 transition-colors space-y-2"
+            class="card bg-base-200 p-4 hover:bg-base-300 transition-colors space-y-2 group"
           >
             <div class="flex items-center gap-2">
               <span :if={source.level} class={["badge badge-sm font-bold", level_color(source.level)]}>
@@ -540,7 +561,32 @@ defmodule LanguWeb.PlayerLive.Index do
                 {format_duration(source.duration)}
               </span>
             </div>
-            <p class="font-medium text-sm line-clamp-2">{source.title || source.url}</p>
+            <div class="flex items-center gap-1">
+              <%= if @editing_title == source.id do %>
+                <form phx-submit="save_title" phx-click-away="cancel_edit_title" class="flex-1">
+                  <input type="hidden" name="source_id" value={source.id} />
+                  <input
+                    type="text"
+                    name="title"
+                    value={source.title || ""}
+                    class="input input-xs input-bordered w-full"
+                    autofocus
+                    phx-key="escape"
+                    phx-keydown="cancel_edit_title"
+                  />
+                </form>
+              <% else %>
+                <p class="font-medium text-sm line-clamp-2 flex-1">{source.title || source.url}</p>
+                <button
+                  phx-click="edit_title"
+                  phx-value-id={source.id}
+                  class="btn btn-ghost btn-xs opacity-0 group-hover:opacity-100"
+                  title="Edit title"
+                >
+                  <.icon name="hero-pencil-square" class="size-3.5" />
+                </button>
+              <% end %>
+            </div>
             <p :if={source.user} class="text-xs text-base-content/40">
               Added by {source.user.email |> String.split("@") |> hd()}
             </p>

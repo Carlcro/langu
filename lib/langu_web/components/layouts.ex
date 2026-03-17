@@ -5,6 +5,8 @@ defmodule LanguWeb.Layouts do
   """
   use LanguWeb, :html
 
+  import LanguWeb.ProgressNotifications
+
   # Embed all files in layouts/* within this module.
   # The default root.html.heex file contains the HTML
   # skeleton of your application, namely HTML headers
@@ -53,6 +55,7 @@ defmodule LanguWeb.Layouts do
     </main>
 
     <.flash_group flash={@flash} />
+    <.progress_toasts :if={assigns[:bg_tasks]} tasks={assigns[:bg_tasks] || %{}} />
     """
   end
 

@@ -14,8 +14,7 @@ defmodule Langu.Application do
        repos: Application.fetch_env!(:langu, :ecto_repos), skip: skip_migrations?()},
       {DNSCluster, query: Application.get_env(:langu, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Langu.PubSub},
-      # Start a worker by calling: Langu.Worker.start_link(arg)
-      # {Langu.Worker, arg},
+      {Task.Supervisor, name: Langu.TaskSupervisor},
       # Start to serve requests, typically the last entry
       LanguWeb.Endpoint
     ]

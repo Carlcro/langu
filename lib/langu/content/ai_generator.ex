@@ -31,11 +31,15 @@ defmodule Langu.Content.AIGenerator do
       voice1 = opts[:voice1] || "nova"
       voice2 = opts[:voice2] || "echo"
       source_id = opts[:source_id]
+      progress = opts[:progress_fn] || fn _ -> :ok end
+
+      progress.("Writing script with AI...")
 
       with {:ok, %{title: title, lines: lines}} <-
              generate_script(topic, level, language, grammar_focus, content_type, api_key),
+           _ = progress.("Generating audio (#{length(lines)} lines)..."),
            {:ok, audio_path, audio_url, segments} <-
-             generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key) do
+             generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key, progress) do
         script = Enum.map_join(lines, " ", & &1["text"])
 
         {:ok,
@@ -146,7 +150,7 @@ defmodule Langu.Content.AIGenerator do
 
   # --- Dialogue Audio Generation + Per-Line Whisper Alignment ---
 
-  defp generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key) do
+  defp generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key, progress) do
     tmp_dir = System.tmp_dir!()
     run_id = System.unique_integer([:positive])
     silence_s = @silence_ms / 1000
@@ -195,6 +199,8 @@ defmodule Langu.Content.AIGenerator do
         # Next line starts after this line's duration + silence gap
         {acc ++ numbered, offset + duration + silence_s}
       end)
+
+    progress.("Stitching audio and aligning words...")
 
     # Step 3: Generate silence file and stitch audio
     line_files = Enum.map(line_results, fn {_, path, _, _} -> path end)

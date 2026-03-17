@@ -1,8 +1,7 @@
 defmodule LanguWeb.AILive.Create do
   use LanguWeb, :live_view
 
-  alias Langu.Content
-  alias Langu.Content.AIGenerator
+  alias Langu.Content.ContentWorker
 
   @levels ~w(A1 A2 B1 B2 C1 C2)
   @voices [
@@ -37,8 +36,6 @@ defmodule LanguWeb.AILive.Create do
            "voice1" => "nova",
            "voice2" => "echo"
          }),
-       generating: false,
-       status_message: nil,
        levels: @levels,
        voices: @voices,
        content_types: @content_types
@@ -50,73 +47,17 @@ defmodule LanguWeb.AILive.Create do
   end
 
   def handle_event("generate", params, socket) do
-    type_label = content_type_label(params["content_type"])
-    socket = assign(socket, generating: true, status_message: "Generating #{type_label}...")
-    send(self(), {:do_generate, params, socket.assigns.current_scope.user})
-    {:noreply, socket}
-  end
+    user = socket.assigns.current_scope.user
+    _task_id = ContentWorker.generate_ai(user, params)
 
-  def handle_info({:do_generate, params, user}, socket) do
-    {:ok, source} =
-      Content.create_source(user, %{
-        url: "ai://#{System.unique_integer([:positive])}",
-        type: "ai",
-        title: "Generating..."
-      })
-
-    opts = [
-      topic: params["topic"],
-      level: params["level"],
-      content_type: params["content_type"],
-      language: params["language"],
-      lang_code: params["lang_code"],
-      grammar_focus: params["grammar_focus"],
-      voice1: params["voice1"],
-      voice2: params["voice2"],
-      source_id: source.id
-    ]
-
-    case AIGenerator.generate(opts) do
-      {:ok, info} ->
-        Content.update_source(source, %{
-          title: info.title,
-          audio_url: info.audio_url,
-          language: info.language,
-          level: info.level
-        })
-
-        {:ok, transcript} =
-          Content.create_transcript(source, %{
-            language: info.language,
-            status: "completed"
-          })
-
-        Content.insert_segments(transcript, info.segments)
-
-        {:noreply,
-         socket
-         |> assign(generating: false, status_message: nil)
-         |> push_navigate(to: ~p"/player/#{source.id}")}
-
-      {:error, reason} ->
-        Content.delete_source(source)
-
-        {:noreply,
-         socket
-         |> assign(generating: false, status_message: nil)
-         |> put_flash(:error, "Generation failed: #{reason}")}
-    end
+    {:noreply,
+     socket
+     |> put_flash(:info, "Content generation started! You can continue browsing.")
+     |> push_navigate(to: ~p"/library")}
   end
 
   defp two_voices?(content_type) do
     content_type in ~w(dialogue interview debate)
-  end
-
-  defp content_type_label(type) do
-    case Enum.find(@content_types, fn {_, v} -> v == type end) do
-      {label, _} -> label
-      _ -> "content"
-    end
   end
 
   def render(assigns) do
@@ -149,8 +90,7 @@ defmodule LanguWeb.AILive.Create do
                   value={value}
                   checked={@form[:content_type].value == value}
                   class="hidden"
-                  disabled={@generating}
-                />
+                    />
                 {label}
               </label>
             </div>
@@ -165,7 +105,6 @@ defmodule LanguWeb.AILive.Create do
               value={@form[:topic].value}
               placeholder={topic_placeholder(@form[:content_type].value)}
               class="input input-bordered w-full"
-              disabled={@generating}
               required
             />
             <label class="label">
@@ -193,8 +132,7 @@ defmodule LanguWeb.AILive.Create do
                   value={level}
                   checked={@form[:level].value == level}
                   class="hidden"
-                  disabled={@generating}
-                />
+                    />
                 {level}
               </label>
             </div>
@@ -209,7 +147,7 @@ defmodule LanguWeb.AILive.Create do
           <div class="grid grid-cols-2 gap-4">
             <div class="form-control">
               <label class="label"><span class="label-text font-medium">Language</span></label>
-              <select name="language" class="select select-bordered" disabled={@generating}>
+              <select name="language" class="select select-bordered">
                 <option value="French" selected={@form[:language].value == "French"}>French</option>
                 <option value="Spanish" selected={@form[:language].value == "Spanish"}>Spanish</option>
                 <option value="German" selected={@form[:language].value == "German"}>German</option>
@@ -219,7 +157,7 @@ defmodule LanguWeb.AILive.Create do
             </div>
             <div class="form-control">
               <label class="label"><span class="label-text font-medium">Language code</span></label>
-              <select name="lang_code" class="select select-bordered" disabled={@generating}>
+              <select name="lang_code" class="select select-bordered">
                 <option value="fr" selected={@form[:lang_code].value == "fr"}>fr</option>
                 <option value="es" selected={@form[:lang_code].value == "es"}>es</option>
                 <option value="de" selected={@form[:lang_code].value == "de"}>de</option>
@@ -238,7 +176,6 @@ defmodule LanguWeb.AILive.Create do
               value={@form[:grammar_focus].value}
               placeholder="e.g. passé composé, subjunctive, reflexive verbs..."
               class="input input-bordered w-full"
-              disabled={@generating}
             />
             <label class="label">
               <span class="label-text-alt text-base-content/50">
@@ -252,7 +189,7 @@ defmodule LanguWeb.AILive.Create do
             <div class="grid grid-cols-2 gap-4">
               <div class="form-control">
                 <label class="label"><span class="label-text font-medium">Speaker 1</span></label>
-                <select name="voice1" class="select select-bordered" disabled={@generating}>
+                <select name="voice1" class="select select-bordered">
                   <option
                     :for={{label, value} <- @voices}
                     value={value}
@@ -264,7 +201,7 @@ defmodule LanguWeb.AILive.Create do
               </div>
               <div class="form-control">
                 <label class="label"><span class="label-text font-medium">Speaker 2</span></label>
-                <select name="voice2" class="select select-bordered" disabled={@generating}>
+                <select name="voice2" class="select select-bordered">
                   <option
                     :for={{label, value} <- @voices}
                     value={value}
@@ -278,7 +215,7 @@ defmodule LanguWeb.AILive.Create do
           <% else %>
             <div class="form-control">
               <label class="label"><span class="label-text font-medium">Voice</span></label>
-              <select name="voice1" class="select select-bordered" disabled={@generating}>
+              <select name="voice1" class="select select-bordered">
                 <option
                   :for={{label, value} <- @voices}
                   value={value}
@@ -291,13 +228,8 @@ defmodule LanguWeb.AILive.Create do
           <% end %>
 
           <%!-- Submit --%>
-          <button type="submit" class="btn btn-primary w-full" disabled={@generating}>
-            <%= if @generating do %>
-              <span class="loading loading-spinner loading-sm"></span>
-              {@status_message || "Generating..."}
-            <% else %>
-              <.icon name="hero-sparkles" class="size-5" /> Generate
-            <% end %>
+          <button type="submit" class="btn btn-primary w-full">
+            <.icon name="hero-sparkles" class="size-5" /> Generate
           </button>
         </.form>
       </div>
