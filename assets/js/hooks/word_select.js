@@ -48,8 +48,8 @@ const WordSelect = {
               <p data-tt-gram class="text-xs text-base-content/35 mt-1.5 leading-relaxed hidden"></p>
             </div>
           </div>
-          <div data-tt-save-wrap class="hidden pt-1">
-            <button data-tt-save class="w-full flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold cursor-pointer transition-all duration-200 bg-primary/10 text-primary hover:bg-primary hover:text-primary-content active:scale-[0.97]">
+          <div data-tt-save-wrap class="hidden pt-2">
+            <button data-tt-save class="w-full flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium cursor-pointer transition-colors duration-150 border border-primary/30 text-primary hover:bg-primary hover:text-primary-content">
               ${BOOKMARK}<span data-tt-save-label>Save to deck</span>
             </button>
           </div>
@@ -65,7 +65,10 @@ const WordSelect = {
       this.close()
     })
     this.tip.querySelector("[data-tt-save]").addEventListener("click", () => {
-      this.pushEvent(this.saved ? "unsave_word" : "save_word", {})
+      const wasSaved = this.saved
+      // Optimistic — flip UI instantly
+      this.setSaved(!wasSaved)
+      this.pushEvent(wasSaved ? "unsave_word" : "save_word", {})
     })
   },
 
@@ -160,7 +163,10 @@ const WordSelect = {
       ld.innerHTML = '<p class="text-xs text-error/60">Translation failed</p>'
     })
 
-    this.handleEvent("save_state", ({ saved }) => this.setSaved(saved))
+    this.handleEvent("save_state", ({ saved }) => {
+      // Only update if server disagrees with optimistic state (error correction)
+      if (saved !== this.saved) this.setSaved(saved)
+    })
   },
 
   /* ── Show / position / hide ──────────────────────────── */
@@ -257,12 +263,12 @@ const WordSelect = {
     const label = btn.querySelector("[data-tt-save-label]")
     if (saved) {
       btn.querySelector("svg").outerHTML = BOOKMARK_FILL
-      label.textContent = "Saved! Tap to remove"
-      btn.className = "w-full flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold cursor-pointer transition-all duration-200 bg-success/15 text-success hover:bg-error/10 hover:text-error active:scale-[0.97]"
+      label.textContent = "In your deck"
+      btn.className = "w-full flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium cursor-pointer transition-colors duration-150 bg-primary/10 border border-primary/20 text-primary hover:bg-primary/5 hover:border-primary/10"
     } else {
       btn.querySelector("svg").outerHTML = BOOKMARK
       label.textContent = "Save to deck"
-      btn.className = "w-full flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold cursor-pointer transition-all duration-200 bg-primary/10 text-primary hover:bg-primary hover:text-primary-content active:scale-[0.97]"
+      btn.className = "w-full flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-medium cursor-pointer transition-colors duration-150 border border-primary/30 text-primary hover:bg-primary hover:text-primary-content"
     }
   },
 
