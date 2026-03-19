@@ -384,79 +384,119 @@ defmodule LanguWeb.PlayerLive.Index do
 
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope}>
-      <div class="space-y-6">
-        <div class="flex justify-between items-start">
-          <.header>
-            Library
-            <:subtitle>Browse content by level or add your own</:subtitle>
-          </.header>
-          <button phx-click="toggle_add_form" class="btn btn-primary btn-sm">
+    <Layouts.app flash={@flash} current_scope={@current_scope} max_width="max-w-6xl">
+      <div class="space-y-8">
+        <%!-- Page header --%>
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 class="font-display text-3xl font-bold tracking-tight">Library</h1>
+            <p class="text-base-content/45 mt-1">Explore content at your level</p>
+          </div>
+          <button phx-click="toggle_add_form" class="btn btn-primary btn-sm gap-1.5 shadow-sm shadow-primary/15">
             <.icon name="hero-plus" class="size-4" /> Add Content
           </button>
         </div>
 
         <%!-- Add Content Form (collapsible) --%>
-        <div :if={@show_add_form} class="card bg-base-200 p-6 space-y-4">
-          <h3 class="font-semibold">Add Content</h3>
-
-          <.form for={@url_form} phx-submit="submit_url" class="flex gap-2">
-            <input
-              type="url"
-              name="url"
-              value={@url_form[:url].value}
-              placeholder="YouTube URL, podcast MP3, or RSS feed URL"
-              class="input input-bordered flex-1"
-              disabled={@loading}
-              required
-            />
-            <button type="submit" class="btn btn-primary btn-sm" disabled={@loading}>
-              <%= if @loading do %>
-                <span class="loading loading-spinner loading-sm"></span>
-              <% else %>
-                <.icon name="hero-play" class="size-4" />
-              <% end %>
-              Open
+        <div :if={@show_add_form} class="rounded-2xl bg-base-200 border border-base-300 p-6 space-y-6 animate-slide-open stagger-children">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-lg font-semibold">Add Content</h3>
+            <button phx-click="toggle_add_form" class="btn btn-ghost btn-xs">
+              <.icon name="hero-x-mark" class="size-4" />
             </button>
-          </.form>
+          </div>
 
-          <form phx-submit="upload_audio" phx-change="validate_upload">
-            <div class="border-2 border-dashed border-base-300 rounded-lg p-4 text-center space-y-3">
-              <p class="text-sm text-base-content/60">Or upload an audio file (max 40MB)</p>
-              <.live_file_input upload={@uploads.audio_file} class="file-input file-input-bordered file-input-sm w-full max-w-xs" />
-
-              <%= for entry <- @uploads.audio_file.entries do %>
-                <div class="flex items-center gap-2 justify-center">
-                  <span class="text-sm">{entry.client_name}</span>
-                  <progress class="progress progress-primary w-32" value={entry.progress} max="100">
-                    {entry.progress}%
-                  </progress>
-                </div>
-                <%= for err <- upload_errors(@uploads.audio_file, entry) do %>
-                  <p class="text-error text-sm">{upload_error_to_string(err)}</p>
-                <% end %>
-              <% end %>
-
-              <button
-                type="submit"
-                class="btn btn-secondary btn-sm"
-                disabled={@loading or @uploads.audio_file.entries == []}
-              >
+          <%!-- URL input --%>
+          <div class="space-y-2">
+            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Paste a link</label>
+            <.form for={@url_form} phx-submit="submit_url" class="flex gap-2">
+              <input
+                type="url"
+                name="url"
+                value={@url_form[:url].value}
+                placeholder="YouTube URL, podcast MP3, or RSS feed..."
+                class="input input-bordered flex-1 focus:border-primary"
+                disabled={@loading}
+                required
+              />
+              <button type="submit" class="btn btn-primary btn-sm gap-1.5" disabled={@loading}>
                 <%= if @loading do %>
                   <span class="loading loading-spinner loading-sm"></span>
                 <% else %>
-                  <.icon name="hero-arrow-up-tray" class="size-4" />
+                  <.icon name="hero-arrow-right" class="size-4" />
                 <% end %>
-                Upload & Transcribe
+                Go
               </button>
+            </.form>
+            <div class="flex gap-4 text-xs text-base-content/30 pt-0.5">
+              <span class="flex items-center gap-1">
+                <.icon name="hero-play-solid" class="size-3 text-error/50" /> YouTube
+              </span>
+              <span class="flex items-center gap-1">
+                <.icon name="hero-microphone-solid" class="size-3 text-info/50" /> Podcast / MP3
+              </span>
+              <span class="flex items-center gap-1">
+                <.icon name="hero-rss-solid" class="size-3 text-accent/50" /> RSS Feed
+              </span>
             </div>
+          </div>
+
+          <%!-- Divider --%>
+          <div class="flex items-center gap-3">
+            <div class="flex-1 h-px bg-base-300"></div>
+            <span class="text-xs text-base-content/25 font-medium">or</span>
+            <div class="flex-1 h-px bg-base-300"></div>
+          </div>
+
+          <%!-- File upload --%>
+          <form phx-submit="upload_audio" phx-change="validate_upload">
+            <div class="space-y-2">
+              <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Upload audio</label>
+              <div class="dropzone-idle rounded-xl border-2 border-dashed border-base-300 hover:border-primary/30 transition-colors p-6 text-center space-y-3 cursor-pointer">
+                <div class="dropzone-icon w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center mx-auto">
+                  <.icon name="hero-arrow-up-tray" class="size-5 text-secondary" />
+                </div>
+                <div>
+                  <p class="text-sm text-base-content/60 font-medium">Drop an audio file here</p>
+                  <p class="text-xs text-base-content/30 mt-0.5">MP3, M4A, WAV, OGG, FLAC, or WebM &middot; up to 200MB</p>
+                </div>
+                <.live_file_input upload={@uploads.audio_file} class="file-input file-input-bordered file-input-sm w-full max-w-xs" />
+
+                <%= for entry <- @uploads.audio_file.entries do %>
+                  <div class="flex items-center gap-3 justify-center bg-base-100 rounded-lg p-2.5">
+                    <.icon name="hero-musical-note" class="size-4 text-primary" />
+                    <span class="text-sm font-medium truncate max-w-[200px]">{entry.client_name}</span>
+                    <progress class="progress progress-primary w-28" value={entry.progress} max="100">
+                      {entry.progress}%
+                    </progress>
+                  </div>
+                  <%= for err <- upload_errors(@uploads.audio_file, entry) do %>
+                    <p class="text-error text-sm">{upload_error_to_string(err)}</p>
+                  <% end %>
+                <% end %>
+              </div>
+            </div>
+
+            <button
+              :if={@uploads.audio_file.entries != []}
+              type="submit"
+              class="btn btn-secondary btn-sm gap-1.5 mt-3"
+              disabled={@loading}
+            >
+              <%= if @loading do %>
+                <span class="loading loading-spinner loading-sm"></span>
+              <% else %>
+                <.icon name="hero-sparkles-solid" class="size-4" />
+              <% end %>
+              Transcribe
+            </button>
           </form>
         </div>
 
         <%!-- RSS Episode Picker --%>
-        <div :if={@feed_episodes} class="card bg-base-200 p-6 space-y-4">
+        <div :if={@feed_episodes} class="rounded-2xl bg-base-200 border border-base-300/50 p-6 space-y-4">
           <div class="flex justify-between items-center">
-            <h2 class="text-lg font-semibold">Pick an episode</h2>
+            <h2 class="font-display text-lg font-semibold">Pick an episode</h2>
             <button phx-click="close_feed" class="btn btn-ghost btn-sm">Close</button>
           </div>
           <div class="max-h-96 overflow-y-auto space-y-2">
@@ -465,13 +505,13 @@ defmodule LanguWeb.PlayerLive.Index do
               phx-click="pick_episode"
               phx-value-url={ep.audio_url}
               phx-value-title={ep.title}
-              class="w-full text-left card bg-base-100 p-3 hover:bg-base-300 transition-colors cursor-pointer"
+              class="w-full text-left rounded-xl bg-base-100 border border-base-300/40 p-3.5 hover:border-primary/30 transition-colors cursor-pointer"
               disabled={@loading}
             >
               <p class="font-medium text-sm">{ep.title}</p>
-              <p class="text-xs text-base-content/50 mt-1">
+              <p class="text-xs text-base-content/40 mt-1">
                 {ep.published}
-                <span :if={ep.duration}> · {ep.duration}</span>
+                <span :if={ep.duration}> &middot; {ep.duration}</span>
               </p>
             </button>
           </div>
@@ -481,7 +521,7 @@ defmodule LanguWeb.PlayerLive.Index do
         <div class="flex flex-wrap gap-4 items-center">
           <%!-- Level Filter --%>
           <div class="flex gap-1 items-center">
-            <span class="text-sm text-base-content/60 mr-1">Level:</span>
+            <span class="text-xs text-base-content/40 mr-1 font-medium uppercase tracking-wider">Level</span>
             <button
               phx-click="filter_level"
               phx-value-level=""
@@ -499,9 +539,11 @@ defmodule LanguWeb.PlayerLive.Index do
             </button>
           </div>
 
+          <div class="w-px h-5 bg-base-300 hidden sm:block"></div>
+
           <%!-- Type Filter --%>
           <div class="flex gap-1 items-center">
-            <span class="text-sm text-base-content/60 mr-1">Type:</span>
+            <span class="text-xs text-base-content/40 mr-1 font-medium uppercase tracking-wider">Type</span>
             <button
               phx-click="filter_type"
               phx-value-type=""
@@ -512,85 +554,119 @@ defmodule LanguWeb.PlayerLive.Index do
             <button
               phx-click="filter_type"
               phx-value-type="youtube"
-              class={["btn btn-xs", @filter_type == "youtube" && "btn-active"]}
+              class={["btn btn-xs gap-1", @filter_type == "youtube" && "btn-active"]}
             >
-              YouTube
+              <.icon name="hero-play-solid" class="size-3 text-error" /> YouTube
             </button>
             <button
               phx-click="filter_type"
               phx-value-type="podcast"
-              class={["btn btn-xs", @filter_type == "podcast" && "btn-active"]}
+              class={["btn btn-xs gap-1", @filter_type == "podcast" && "btn-active"]}
             >
-              Podcast
+              <.icon name="hero-microphone-solid" class="size-3 text-info" /> Podcast
             </button>
             <button
               phx-click="filter_type"
               phx-value-type="ai"
-              class={["btn btn-xs", @filter_type == "ai" && "btn-active"]}
+              class={["btn btn-xs gap-1", @filter_type == "ai" && "btn-active"]}
             >
-              AI
+              <.icon name="hero-sparkles-solid" class="size-3 text-secondary" /> AI
             </button>
           </div>
         </div>
 
-        <%!-- Content Grid --%>
-        <div :if={@sources == []} class="text-center py-12 text-base-content/50">
-          <p class="text-lg">No content found</p>
-          <p class="text-sm mt-1">Try a different filter or add some content</p>
+        <%!-- Empty state --%>
+        <div :if={@sources == []} class="text-center py-20">
+          <div class="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
+            <.icon name="hero-magnifying-glass" class="size-8 text-primary/50" />
+          </div>
+          <p class="font-display text-xl font-semibold text-base-content/60">No content found</p>
+          <p class="text-sm text-base-content/35 mt-2 max-w-xs mx-auto">
+            Try a different filter or add some content to get started
+          </p>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <.link
-            :for={source <- @sources}
-            navigate={~p"/player/#{source.id}"}
-            class="card bg-base-200 p-4 hover:bg-base-300 transition-colors space-y-2 group"
-          >
-            <div class="flex items-center gap-2">
-              <span :if={source.level} class={["badge badge-sm font-bold", level_color(source.level)]}>
-                {source.level}
-              </span>
-              <span class={[
-                "badge badge-sm",
-                source.type == "youtube" && "badge-error",
-                source.type == "podcast" && "badge-info",
-                source.type == "ai" && "badge-secondary"
-              ]}>
-                {if source.type == "ai", do: "AI", else: source.type}
-              </span>
-              <span :if={source.duration} class="text-xs text-base-content/40 ml-auto">
-                {format_duration(source.duration)}
-              </span>
+        <%!-- Content grouped by level --%>
+        <div :if={@sources != []} class="space-y-10">
+          <section :for={{level, sources} <- group_by_level(@sources)}>
+            <%!-- Level section header --%>
+            <div class={["border-l-4 pl-4 mb-5", level_accent(level)]}>
+              <div class="flex items-center gap-2.5">
+                <span :if={level} class={["badge badge-sm font-bold", level_color(level)]}>
+                  {level}
+                </span>
+                <h2 class="font-display text-xl font-semibold">{level_label(level)}</h2>
+                <span class="text-xs text-base-content/30 tabular-nums">
+                  {length(sources)} {if length(sources) == 1, do: "item", else: "items"}
+                </span>
+              </div>
+              <p class="text-sm text-base-content/35 mt-0.5 pl-0.5">{level_hint(level)}</p>
             </div>
-            <div class="flex items-center gap-1">
-              <%= if @editing_title == source.id do %>
-                <form phx-submit="save_title" phx-click-away="cancel_edit_title" class="flex-1">
-                  <input type="hidden" name="source_id" value={source.id} />
-                  <input
-                    type="text"
-                    name="title"
-                    value={source.title || ""}
-                    class="input input-xs input-bordered w-full"
-                    autofocus
-                    phx-key="escape"
-                    phx-keydown="cancel_edit_title"
-                  />
-                </form>
-              <% else %>
-                <p class="font-medium text-sm line-clamp-2 flex-1">{source.title || source.url}</p>
-                <button
-                  phx-click="edit_title"
-                  phx-value-id={source.id}
-                  class="btn btn-ghost btn-xs opacity-0 group-hover:opacity-100"
-                  title="Edit title"
-                >
-                  <.icon name="hero-pencil-square" class="size-3.5" />
-                </button>
-              <% end %>
+
+            <%!-- Cards grid --%>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <.link
+                :for={source <- sources}
+                navigate={~p"/player/#{source.id}"}
+                class="group relative rounded-xl bg-base-100 border border-base-300 p-5 space-y-3 hover:border-primary/40 hover:shadow-md hover:shadow-primary/5 transition-all"
+              >
+                <%!-- Type + duration row --%>
+                <div class="flex items-center gap-2.5">
+                  <div class={["w-8 h-8 rounded-lg flex items-center justify-center shrink-0", type_accent(source.type)]}>
+                    <.icon name={type_icon(source.type)} class="size-4" />
+                  </div>
+                  <span class="text-xs text-base-content/35 font-medium capitalize">
+                    {if source.type == "ai", do: "AI generated", else: source.type}
+                  </span>
+                  <span :if={source.duration} class="text-xs text-base-content/25 ml-auto tabular-nums">
+                    {format_duration(source.duration)}
+                  </span>
+                </div>
+
+                <%!-- Title --%>
+                <div class="min-h-[2.5rem]">
+                  <%= if @editing_title == source.id do %>
+                    <form phx-submit="save_title" phx-click-away="cancel_edit_title" class="flex-1">
+                      <input type="hidden" name="source_id" value={source.id} />
+                      <input
+                        type="text"
+                        name="title"
+                        value={source.title || ""}
+                        class="input input-xs input-bordered w-full"
+                        autofocus
+                        phx-key="escape"
+                        phx-keydown="cancel_edit_title"
+                      />
+                    </form>
+                  <% else %>
+                    <div class="flex items-start gap-1">
+                      <p class="font-semibold text-sm leading-snug line-clamp-2 flex-1 group-hover:text-primary transition-colors">
+                        {source.title || source.url}
+                      </p>
+                      <button
+                        phx-click="edit_title"
+                        phx-value-id={source.id}
+                        class="btn btn-ghost btn-xs opacity-0 group-hover:opacity-100 shrink-0 mt-[-2px]"
+                        title="Edit title"
+                      >
+                        <.icon name="hero-pencil-square" class="size-3.5" />
+                      </button>
+                    </div>
+                  <% end %>
+                </div>
+
+                <%!-- Meta row --%>
+                <div class="flex items-center gap-3 text-xs text-base-content/30">
+                  <span :if={source.language} class="uppercase font-medium tracking-wider">
+                    {source.language}
+                  </span>
+                  <span :if={source.user} class="truncate">
+                    {source.user.email |> String.split("@") |> hd()}
+                  </span>
+                </div>
+              </.link>
             </div>
-            <p :if={source.user} class="text-xs text-base-content/40">
-              Added by {source.user.email |> String.split("@") |> hd()}
-            </p>
-          </.link>
+          </section>
         </div>
       </div>
     </Layouts.app>
@@ -604,6 +680,54 @@ defmodule LanguWeb.PlayerLive.Index do
   defp level_color("C1"), do: "badge-error"
   defp level_color("C2"), do: "badge-error badge-outline"
   defp level_color(_), do: ""
+
+  defp level_label("A1"), do: "Beginner"
+  defp level_label("A2"), do: "Elementary"
+  defp level_label("B1"), do: "Intermediate"
+  defp level_label("B2"), do: "Upper Intermediate"
+  defp level_label("C1"), do: "Advanced"
+  defp level_label("C2"), do: "Mastery"
+  defp level_label(_), do: "Ungraded"
+
+  defp level_hint("A1"), do: "Just getting started — simple words and phrases"
+  defp level_hint("A2"), do: "Basic conversations and everyday topics"
+  defp level_hint("B1"), do: "Comfortable with familiar topics and opinions"
+  defp level_hint("B2"), do: "Complex ideas and abstract discussions"
+  defp level_hint("C1"), do: "Nuanced expression and implicit meaning"
+  defp level_hint("C2"), do: "Near-native fluency and subtlety"
+  defp level_hint(_), do: "Level not yet detected"
+
+  defp level_accent("A1"), do: "border-l-success"
+  defp level_accent("A2"), do: "border-l-success"
+  defp level_accent("B1"), do: "border-l-warning"
+  defp level_accent("B2"), do: "border-l-warning"
+  defp level_accent("C1"), do: "border-l-error"
+  defp level_accent("C2"), do: "border-l-error"
+  defp level_accent(_), do: "border-l-base-content/20"
+
+  defp type_icon("youtube"), do: "hero-play-solid"
+  defp type_icon("podcast"), do: "hero-microphone-solid"
+  defp type_icon("ai"), do: "hero-sparkles-solid"
+  defp type_icon(_), do: "hero-document-solid"
+
+  defp type_accent("youtube"), do: "text-error bg-error/10"
+  defp type_accent("podcast"), do: "text-info bg-info/10"
+  defp type_accent("ai"), do: "text-secondary bg-secondary/10"
+  defp type_accent(_), do: "text-base-content/40 bg-base-300"
+
+  defp group_by_level(sources) do
+    grouped = Enum.group_by(sources, & &1.level)
+
+    ordered =
+      for level <- ~w(A1 A2 B1 B2 C1 C2), Map.has_key?(grouped, level) do
+        {level, Map.get(grouped, level)}
+      end
+
+    case Map.get(grouped, nil) do
+      nil -> ordered
+      ungraded -> ordered ++ [{nil, ungraded}]
+    end
+  end
 
   defp format_duration(nil), do: ""
   defp format_duration(seconds) when is_integer(seconds) do

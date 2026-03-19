@@ -117,6 +117,7 @@ fly secrets set KEY=val --app langu   # Set environment variables
 - Never use `@apply` in raw CSS
 - Write custom Tailwind components rather than relying on daisyUI classes
 - All vendor deps must be imported through app.js/app.css bundles
+- **Theme: Botanical Garden** — The app uses a custom "Botanical Garden" daisyUI theme (light + dark) defined in `app.css`. Colors are fresh greens, warm terracotta, and golden amber. Keep new UI consistent with this palette (use daisyUI semantic classes like `primary`, `secondary`, `accent`, `neutral`).
 
 ### Ecto
 - Always preload associations needed in templates

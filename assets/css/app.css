@@ -26,26 +26,27 @@
   default: false;
   prefersdark: true;
   color-scheme: "dark";
-  --color-base-100: oklch(30.33% 0.016 252.42);
-  --color-base-200: oklch(25.26% 0.014 253.1);
-  --color-base-300: oklch(20.15% 0.012 254.09);
-  --color-base-content: oklch(97.807% 0.029 256.847);
-  --color-primary: oklch(58% 0.233 277.117);
-  --color-primary-content: oklch(96% 0.018 272.314);
-  --color-secondary: oklch(58% 0.233 277.117);
-  --color-secondary-content: oklch(96% 0.018 272.314);
-  --color-accent: oklch(60% 0.25 292.717);
-  --color-accent-content: oklch(96% 0.016 293.756);
-  --color-neutral: oklch(37% 0.044 257.287);
-  --color-neutral-content: oklch(98% 0.003 247.858);
-  --color-info: oklch(58% 0.158 241.966);
-  --color-info-content: oklch(97% 0.013 236.62);
-  --color-success: oklch(60% 0.118 184.704);
-  --color-success-content: oklch(98% 0.014 180.72);
-  --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
+  /* Botanical Garden — Dark */
+  --color-base-100: oklch(25% 0.03 150);
+  --color-base-200: oklch(21% 0.025 150);
+  --color-base-300: oklch(17% 0.02 150);
+  --color-base-content: oklch(92% 0.03 140);
+  --color-primary: oklch(62% 0.17 150);
+  --color-primary-content: oklch(20% 0.03 150);
+  --color-secondary: oklch(60% 0.12 45);
+  --color-secondary-content: oklch(20% 0.02 45);
+  --color-accent: oklch(72% 0.16 80);
+  --color-accent-content: oklch(22% 0.03 80);
+  --color-neutral: oklch(32% 0.04 150);
+  --color-neutral-content: oklch(92% 0.02 140);
+  --color-info: oklch(62% 0.12 200);
+  --color-info-content: oklch(96% 0.01 200);
+  --color-success: oklch(68% 0.17 150);
+  --color-success-content: oklch(20% 0.02 150);
+  --color-warning: oklch(72% 0.16 75);
+  --color-warning-content: oklch(25% 0.03 75);
+  --color-error: oklch(60% 0.2 25);
+  --color-error-content: oklch(96% 0.01 25);
   --radius-selector: 0.25rem;
   --radius-field: 0.25rem;
   --radius-box: 0.5rem;
@@ -61,26 +62,27 @@
   default: true;
   prefersdark: false;
   color-scheme: "light";
-  --color-base-100: oklch(98% 0 0);
-  --color-base-200: oklch(96% 0.001 286.375);
-  --color-base-300: oklch(92% 0.004 286.32);
-  --color-base-content: oklch(21% 0.006 285.885);
-  --color-primary: oklch(70% 0.213 47.604);
-  --color-primary-content: oklch(98% 0.016 73.684);
-  --color-secondary: oklch(55% 0.027 264.364);
-  --color-secondary-content: oklch(98% 0.002 247.839);
-  --color-accent: oklch(0% 0 0);
-  --color-accent-content: oklch(100% 0 0);
-  --color-neutral: oklch(44% 0.017 285.786);
-  --color-neutral-content: oklch(98% 0 0);
-  --color-info: oklch(62% 0.214 259.815);
-  --color-info-content: oklch(97% 0.014 254.604);
-  --color-success: oklch(70% 0.14 182.503);
-  --color-success-content: oklch(98% 0.014 180.72);
-  --color-warning: oklch(66% 0.179 58.318);
-  --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(58% 0.253 17.585);
-  --color-error-content: oklch(96% 0.015 12.422);
+  /* Botanical Garden — Light */
+  --color-base-100: oklch(97% 0.01 120);
+  --color-base-200: oklch(94% 0.02 140);
+  --color-base-300: oklch(89% 0.03 145);
+  --color-base-content: oklch(25% 0.04 150);
+  --color-primary: oklch(52% 0.15 155);
+  --color-primary-content: oklch(97% 0.01 140);
+  --color-secondary: oklch(55% 0.12 45);
+  --color-secondary-content: oklch(97% 0.01 60);
+  --color-accent: oklch(70% 0.16 80);
+  --color-accent-content: oklch(25% 0.03 80);
+  --color-neutral: oklch(38% 0.04 155);
+  --color-neutral-content: oklch(96% 0.01 140);
+  --color-info: oklch(58% 0.12 200);
+  --color-info-content: oklch(96% 0.01 200);
+  --color-success: oklch(65% 0.17 150);
+  --color-success-content: oklch(97% 0.01 150);
+  --color-warning: oklch(72% 0.16 75);
+  --color-warning-content: oklch(25% 0.03 75);
+  --color-error: oklch(55% 0.2 25);
+  --color-error-content: oklch(96% 0.01 25);
   --radius-selector: 0.25rem;
   --radius-field: 0.25rem;
   --radius-box: 0.5rem;
@@ -89,6 +91,12 @@
   --border: 1.5px;
   --depth: 1;
   --noise: 0;
+}
+
+/* Custom font families */
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
 }
 
 /* Add variants based on LiveView classes */
@@ -104,6 +112,161 @@
 
 /* This file is for your main application CSS */
 
+/* Apply DM Sans globally */
+body {
+  font-family: "DM Sans", system-ui, sans-serif;
+}
+
+/* Landing page decorative leaf SVG — rotates subtly on hover */
+.leaf-float {
+  animation: leaf-drift 20s ease-in-out infinite;
+}
+
+@keyframes leaf-drift {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-12px) rotate(3deg); }
+  50% { transform: translateY(-6px) rotate(-2deg); }
+  75% { transform: translateY(-16px) rotate(4deg); }
+}
+
+.leaf-float-delayed {
+  animation: leaf-drift 24s ease-in-out infinite;
+  animation-delay: -8s;
+}
+
+/* Staggered entrance animation */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up-delay-1 {
+  animation: fade-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.animate-fade-up-delay-2 {
+  animation: fade-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
+}
+
+.animate-fade-up-delay-3 {
+  animation: fade-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both;
+}
+
+.animate-fade-up-delay-4 {
+  animation: fade-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.45s both;
+}
+
+/* Form slide-open entrance */
+@keyframes slide-open {
+  from { opacity: 0; transform: translateY(-8px) scaleY(0.97); }
+  to { opacity: 1; transform: translateY(0) scaleY(1); }
+}
+
+.animate-slide-open {
+  animation: slide-open 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+}
+
+/* Staggered children inside animated containers */
+.stagger-children > * {
+  opacity: 0;
+  animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.stagger-children > *:nth-child(1) { animation-delay: 0.06s; }
+.stagger-children > *:nth-child(2) { animation-delay: 0.12s; }
+.stagger-children > *:nth-child(3) { animation-delay: 0.18s; }
+.stagger-children > *:nth-child(4) { animation-delay: 0.24s; }
+.stagger-children > *:nth-child(5) { animation-delay: 0.30s; }
+
+/* Upload dropzone hover pulse */
+@keyframes dropzone-breathe {
+  0%, 100% { border-color: var(--color-base-300); }
+  50% { border-color: var(--color-primary); }
+}
+
+.dropzone-idle:hover .dropzone-icon {
+  animation: icon-bob 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes icon-bob {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-6px); }
+  70% { transform: translateY(1px); }
+  100% { transform: translateY(0); }
+}
+
+/* Player transcript — fills available viewport height in split mode */
+.player-transcript-scroll {
+  max-height: calc(100vh - 13rem);
+}
+
+/* Smooth scrollbar for transcript */
+.player-transcript-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.player-transcript-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.player-transcript-scroll::-webkit-scrollbar-thumb {
+  background: oklch(50% 0 0 / 0.15);
+  border-radius: 3px;
+}
+.player-transcript-scroll::-webkit-scrollbar-thumb:hover {
+  background: oklch(50% 0 0 / 0.3);
+}
+
+/* Translation tooltip — all visibility/animation driven by JS inline styles.
+   CSS only handles the arrow and bookmark burst. */
+
+/* Tooltip loading — slow breathing glow */
+@keyframes breathe {
+  0%, 100% { opacity: 0.1; transform: scaleX(0.6); }
+  50%      { opacity: 0.3; transform: scaleX(1); }
+}
+
+.tt-breathe {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-primary);
+  transform-origin: center;
+  animation: breathe 3s ease-in-out infinite;
+}
+
+/* Bookmark save burst */
+@keyframes bookmark-save {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.4); }
+  50% { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+
+.bookmark-saved {
+  animation: bookmark-save 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Arrow caret pointing at the word */
+.translation-tooltip .tooltip-arrow {
+  position: absolute;
+  left: var(--arrow-x, 50%);
+  width: 12px;
+  height: 12px;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: 2px;
+}
+
+.translation-tooltip[data-placement="above"] .tooltip-arrow,
+.translation-tooltip[data-placement="center"] .tooltip-arrow {
+  bottom: -6px;
+}
+
+.translation-tooltip[data-placement="below"] .tooltip-arrow {
+  top: -6px;
+}
+
 /* Player focus mode — line opacity managed by JS */
 [data-view-mode="focus"] .transcript-line {
   transition: opacity 0.35s ease-out;
@@ -112,4 +275,9 @@
 /* Active word gets bolder treatment in focus mode */
 [data-view-mode="focus"] [data-active="true"] {
   font-weight: 700;
+}
+
+/* Active word pulse in split mode for visibility */
+[data-view-mode="split"] [data-active="true"] {
+  font-weight: 600;
 }
