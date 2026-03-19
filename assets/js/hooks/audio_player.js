@@ -37,6 +37,17 @@ const AudioPlayer = {
     this.handleEvent("set_speed", ({ speed }) => {
       this.audio.playbackRate = speed
     })
+
+    // Spacebar toggle in focus mode
+    this._onKeydown = (e) => {
+      if (e.code !== "Space") return
+      const page = document.getElementById("player-page")
+      if (!page) return
+      e.preventDefault()
+      if (this.audio.paused) this.audio.play()
+      else this.audio.pause()
+    }
+    document.addEventListener("keydown", this._onKeydown)
   },
 
   highlightWord(time) {
@@ -113,6 +124,7 @@ const AudioPlayer = {
 
   destroyed() {
     this.stopTicking()
+    if (this._onKeydown) document.removeEventListener("keydown", this._onKeydown)
   },
 }
 

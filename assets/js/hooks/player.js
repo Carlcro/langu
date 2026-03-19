@@ -36,6 +36,19 @@ const Player = {
         this.player.setPlaybackRate(speed)
       }
     })
+
+    // Spacebar toggle in focus mode
+    this._onKeydown = (e) => {
+      if (e.code !== "Space") return
+      const page = document.getElementById("player-page")
+      if (!page) return
+      e.preventDefault()
+      if (!this.player || !this.player.getPlayerState) return
+      const state = this.player.getPlayerState()
+      if (state === 1) this.player.pauseVideo()
+      else this.player.playVideo()
+    }
+    document.addEventListener("keydown", this._onKeydown)
   },
 
   initPlayer(videoId) {
@@ -166,6 +179,7 @@ const Player = {
 
   destroyed() {
     this.stopTicking()
+    if (this._onKeydown) document.removeEventListener("keydown", this._onKeydown)
     if (this.player && this.player.destroy) {
       this.player.destroy()
     }
