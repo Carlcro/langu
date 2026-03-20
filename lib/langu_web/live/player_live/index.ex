@@ -20,8 +20,7 @@ defmodule LanguWeb.PlayerLive.Index do
        filter_level: nil,
        filter_type: nil,
        filter_language: lang,
-       show_add_form: false,
-       editing_title: nil
+       show_add_form: false
      )
      |> allow_upload(:audio_file,
        accept: ~w(audio/*),
@@ -117,22 +116,6 @@ defmodule LanguWeb.PlayerLive.Index do
     {:noreply, assign(socket, feed_episodes: nil, feed_url: nil)}
   end
 
-  # --- Title editing ---
-
-  def handle_event("edit_title", %{"id" => id}, socket) do
-    {:noreply, assign(socket, editing_title: String.to_integer(id))}
-  end
-
-  def handle_event("cancel_edit_title", _params, socket) do
-    {:noreply, assign(socket, editing_title: nil)}
-  end
-
-  def handle_event("save_title", %{"source_id" => id, "title" => title}, socket) do
-    source = Content.get_source!(String.to_integer(id))
-    {:ok, _} = Content.update_source(source, %{title: String.trim(title)})
-    sources = Content.list_all_sources()
-    {:noreply, assign(socket, editing_title: nil, sources: sources)}
-  end
 
   # --- File upload ---
 
@@ -609,64 +592,36 @@ defmodule LanguWeb.PlayerLive.Index do
             </div>
 
             <%!-- Cards grid --%>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               <.link
                 :for={source <- sources}
                 navigate={~p"/player/#{source.id}"}
-                class="group relative rounded-xl bg-base-100 border border-base-300 p-5 space-y-3 hover:border-primary/40 hover:shadow-md hover:shadow-primary/5 transition-all"
+                class="group relative rounded-xl bg-base-100 border border-base-300 p-5 space-y-3 hover:border-primary/40 hover:shadow-lg hover:shadow-base-content/8 transition-all duration-300 ease-out"
               >
-                <%!-- Type + duration row --%>
-                <div class="flex items-center gap-2.5">
-                  <div class={["w-8 h-8 rounded-lg flex items-center justify-center shrink-0", type_accent(source.type)]}>
-                    <.icon name={type_icon(source.type)} class="size-4" />
-                  </div>
-                  <span class="text-xs text-base-content/30 font-medium capitalize">
-                    {if source.type == "ai", do: "AI generated", else: source.type}
-                  </span>
-                  <span :if={source.duration} class="text-xs text-base-content/20 ml-auto tabular-nums">
-                    {format_duration(source.duration)}
-                  </span>
-                </div>
-
-                <%!-- Title --%>
-                <div class="min-h-[2.5rem]">
-                  <%= if @editing_title == source.id do %>
-                    <form phx-submit="save_title" phx-click-away="cancel_edit_title" class="flex-1">
-                      <input type="hidden" name="source_id" value={source.id} />
-                      <input
-                        type="text"
-                        name="title"
-                        value={source.title || ""}
-                        class="input input-xs input-bordered w-full"
-                        autofocus
-                        phx-key="escape"
-                        phx-keydown="cancel_edit_title"
-                      />
-                    </form>
-                  <% else %>
-                    <div class="flex items-start gap-1">
-                      <p class="font-semibold text-sm leading-snug line-clamp-2 flex-1 group-hover:text-primary transition-colors">
-                        {source.title || source.url}
-                      </p>
-                      <button
-                        phx-click="edit_title"
-                        phx-value-id={source.id}
-                        class="btn btn-ghost btn-xs opacity-0 group-hover:opacity-100 shrink-0 mt-[-2px]"
-                        title="Edit title"
-                      >
-                        <.icon name="hero-pencil-square" class="size-3.5" />
-                      </button>
+                  <%!-- Type + duration row --%>
+                  <div class="flex items-center gap-2.5">
+                    <div class={["w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110", type_accent(source.type)]}>
+                      <.icon name={type_icon(source.type)} class="size-4" />
                     </div>
-                  <% end %>
-                </div>
+                    <span class="text-xs text-base-content/60 font-semibold capitalize tracking-wide">
+                      {if source.type == "ai", do: "AI Generated", else: source.type}
+                    </span>
+                    <span :if={source.duration} class="text-xs text-base-content/50 ml-auto tabular-nums font-medium">
+                      {format_duration(source.duration)}
+                    </span>
+                  </div>
 
-                <%!-- Meta row --%>
-                <div class="flex items-center gap-3 text-xs text-base-content/30">
-                  <span :if={source.language} class="uppercase font-medium tracking-wider">
+                  <%!-- Title --%>
+                  <div class="min-h-[2.5rem]">
+                    <p class="font-display font-semibold text-base leading-snug line-clamp-2 text-base-content group-hover:text-primary transition-colors duration-300">
+                      {source.title || source.url}
+                    </p>
+                  </div>
+
+                <%!-- Language pill --%>
+                <div :if={source.language} class="pt-1">
+                  <span class="text-[0.65rem] font-bold uppercase tracking-widest text-base-content/50 bg-base-200 px-2.5 py-1 rounded-full">
                     {source.language}
-                  </span>
-                  <span :if={source.user} class="truncate">
-                    {source.user.email |> String.split("@") |> hd()}
                   </span>
                 </div>
               </.link>
@@ -719,6 +674,7 @@ defmodule LanguWeb.PlayerLive.Index do
   defp type_accent("podcast"), do: "text-info bg-info/10"
   defp type_accent("ai"), do: "text-secondary bg-secondary/10"
   defp type_accent(_), do: "text-base-content/40 bg-base-300"
+
 
   defp group_by_level(sources) do
     grouped = Enum.group_by(sources, & &1.level)

@@ -364,12 +364,7 @@ form:has(input[name="level"][value="C2"]:checked) [data-hint-level="C2"] {
   transition: opacity 0.35s ease-out;
 }
 
-/* Active word gets bolder treatment in focus mode */
-[data-view-mode="focus"] [data-active="true"] {
-  font-weight: 700;
-}
-
-/* Active word pulse in split mode for visibility */
-[data-view-mode="split"] [data-active="true"] {
-  font-weight: 600;
+/* Active word highlight — no font-weight change to avoid layout shift */
+[data-active="true"] {
+  border-radius: 4px;
 }

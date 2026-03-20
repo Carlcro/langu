@@ -79,7 +79,8 @@ defmodule Langu.Content.AIGenerator do
     #{type_instructions}
 
     General requirements:
-    - The content should be 2-4 minutes when spoken
+    - The content MUST be 3-5 minutes when spoken at a natural pace — this is very important, do not make it shorter
+    - Aim for at least 40-60 lines of dialogue/text to reach this duration
     - Use vocabulary and grammar appropriate for #{level} learners
     - Make the content interesting and engaging
     - Include some repetition of key phrases for learning reinforcement
@@ -108,7 +109,7 @@ defmodule Langu.Content.AIGenerator do
         %{"role" => "user", "content" => prompt}
       ],
       "temperature" => 0.8,
-      "max_tokens" => 4000
+      "max_tokens" => 8000
     }
 
     case Req.post(@api_url,
