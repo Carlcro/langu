@@ -2,16 +2,12 @@
 
 <%!-- Hero --%>
 <section class="relative min-h-[92vh] flex items-center overflow-hidden">
-  <%!-- Botanical background shapes --%>
+  <%!-- Subtle background blurs --%>
   <div class="absolute inset-0 -z-10 overflow-hidden">
-    <div class="absolute top-16 -right-24 w-[420px] h-[420px] rounded-full bg-primary/6 blur-3xl leaf-float"></div>
-    <div class="absolute -bottom-16 -left-16 w-[350px] h-[350px] rounded-full bg-accent/8 blur-3xl leaf-float-delayed"></div>
-    <svg class="absolute top-24 right-[12%] w-32 h-32 text-primary/[0.04] leaf-float" viewBox="0 0 100 100" fill="currentColor">
-      <path d="M50 5C50 5 20 25 15 55C10 85 40 95 50 95C60 95 90 85 85 55C80 25 50 5 50 5ZM50 20C50 20 65 40 65 60C65 80 50 85 50 85C50 85 35 80 35 60C35 40 50 20 50 20Z"/>
-    </svg>
-    <svg class="absolute bottom-32 left-[8%] w-24 h-24 text-accent/[0.05] leaf-float-delayed rotate-45" viewBox="0 0 100 100" fill="currentColor">
-      <path d="M50 5C50 5 20 25 15 55C10 85 40 95 50 95C60 95 90 85 85 55C80 25 50 5 50 5ZM50 20C50 20 65 40 65 60C65 80 50 85 50 85C50 85 35 80 35 60C35 40 50 20 50 20Z"/>
-    </svg>
+    <div class="absolute top-16 -right-24 w-[420px] h-[420px] rounded-full bg-primary/6 blur-3xl">
+    </div>
+    <div class="absolute -bottom-16 -left-16 w-[350px] h-[350px] rounded-full bg-accent/8 blur-3xl">
+    </div>
   </div>
 
   <div class="w-full max-w-7xl mx-auto px-6 lg:px-10">
@@ -19,13 +15,11 @@
       <%!-- Left: Copy --%>
       <div class="lg:col-span-5 space-y-7">
         <div class="animate-fade-up inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary text-sm font-semibold">
-          <.icon name="hero-sparkles-solid" class="size-3.5" />
           Comprehensible input, made simple
         </div>
 
         <h1 class="animate-fade-up-delay-1 font-display text-5xl sm:text-6xl xl:text-7xl font-bold tracking-tight leading-[0.92]">
-          Learn by
-          <span class="text-primary">listening.</span>
+          Learn by <span class="text-primary">listening.</span>
           <br />Not by studying.
         </h1>
 
@@ -35,27 +29,18 @@
         </p>
 
         <div class="animate-fade-up-delay-3 flex flex-col sm:flex-row gap-3 pt-1">
-          <a href="/users/register" class="btn btn-primary btn-lg shadow-lg shadow-primary/25 gap-2">
-            Start learning free
-            <.icon name="hero-arrow-right" class="size-5" />
+          <a
+            href="/users/register"
+            class="btn btn-primary btn-lg shadow-lg shadow-primary/25 gap-2"
+          >
+            Start learning free <.icon name="hero-arrow-right" class="size-5" />
           </a>
-        </div>
-
-        <div class="animate-fade-up-delay-4 flex items-center gap-5 text-sm text-base-content/30">
-          <span class="flex items-center gap-1.5">
-            <.icon name="hero-check-solid" class="size-4 text-success" />
-            Free forever
-          </span>
-          <span class="flex items-center gap-1.5">
-            <.icon name="hero-check-solid" class="size-4 text-success" />
-            No credit card
-          </span>
         </div>
       </div>
 
       <%!-- Right: Player mockup --%>
       <div class="lg:col-span-7 relative animate-fade-up-delay-2">
-        <div class="relative bg-base-200 rounded-2xl border border-base-300/60 shadow-2xl shadow-base-content/5 overflow-hidden">
+        <div class="relative bg-base-200 rounded-2xl border border-base-300/60 shadow-2xl shadow-base-content/5">
           <%!-- Window chrome --%>
           <div class="flex items-center gap-3 px-5 py-3.5 border-b border-base-300/50">
             <div class="flex gap-1.5">
@@ -64,7 +49,9 @@
               <div class="size-2.5 rounded-full bg-base-content/15"></div>
             </div>
             <div class="flex-1 text-center">
-              <span class="text-xs text-base-content/30 font-medium">French Conversation &mdash; B1</span>
+              <span class="text-xs text-base-content/30 font-medium">
+                French Conversation &mdash; B1
+              </span>
             </div>
           </div>
 
@@ -77,18 +64,30 @@
               <p class="text-base-content/90">
                 Je vais tr&egrave;s bien, merci. J'ai
                 <span class="relative inline-block">
-                  <span class="bg-primary/20 text-primary font-semibold px-1.5 py-0.5 rounded">visit&eacute;</span>
-                  <%!-- Translation tooltip --%>
-                  <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 bg-base-100 border border-base-300 rounded-xl shadow-xl p-4 w-56 pointer-events-none">
-                    <span class="flex items-start justify-between mb-1.5">
-                      <span>
-                        <span class="font-semibold text-base-content text-sm">visit&eacute;</span>
-                        <span class="text-base-content/30 text-xs ml-1.5">/vi.zi.te/</span>
+                  <span class="bg-primary/20 text-primary font-semibold px-1.5 py-0.5 rounded">
+                    visit&eacute;
+                  </span>
+                  <%!-- Translation tooltip — matches current app design --%>
+                  <span class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2.5 w-64 pointer-events-none">
+                    <span class="block rounded-xl bg-base-100 border border-base-300 shadow-2xl overflow-hidden">
+                      <span class="block h-1 bg-primary/40"></span>
+                      <span class="block p-4 space-y-2">
+                        <span class="flex items-start justify-between">
+                          <span>
+                            <span class="font-display font-bold text-base-content text-base">visit&eacute;</span>
+                            <span class="text-base-content/30 text-xs ml-1.5">/vi.zi.te/</span>
+                          </span>
+                          <span class="text-base-content/20 text-xs">&times;</span>
+                        </span>
+                        <span class="block border-t border-base-300/40 pt-2">
+                          <span class="block text-base font-semibold">visited</span>
+                          <span class="block text-xs text-base-content/30 mt-0.5">pass&eacute; compos&eacute; of visiter</span>
+                        </span>
+                        <span class="block border border-primary/30 text-primary text-xs font-medium text-center py-1.5 rounded-lg mt-1">
+                          Save to deck
+                        </span>
                       </span>
-                      <span class="text-accent text-xs font-semibold">+ Save</span>
                     </span>
-                    <span class="block text-sm text-base-content/60">visited (past participle)</span>
-                    <span class="block text-xs text-base-content/30 mt-0.5">pass&eacute; compos&eacute; of visiter</span>
                     <span class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 rotate-45 size-2.5 bg-base-100 border-r border-b border-base-300"></span>
                   </span>
                 </span>
@@ -107,14 +106,18 @@
               <div class="flex-1 h-1.5 bg-base-300 rounded-full overflow-hidden">
                 <div class="h-full w-[38%] bg-primary rounded-full"></div>
               </div>
-              <span class="text-xs text-base-content/30 tabular-nums font-medium">1:24 / 3:42</span>
+              <span class="text-xs text-base-content/30 tabular-nums font-medium">
+                1:24 / 3:42
+              </span>
             </div>
           </div>
         </div>
 
         <%!-- Floating vocab card --%>
         <div class="absolute -bottom-5 -left-4 lg:-left-8 bg-base-100 border border-base-300/60 rounded-xl shadow-lg p-4 w-48 animate-fade-up-delay-4">
-          <div class="text-[11px] text-base-content/30 font-medium uppercase tracking-wider mb-1.5">Today's words</div>
+          <div class="text-[11px] text-base-content/30 font-medium uppercase tracking-wider mb-1.5">
+            Today's words
+          </div>
           <div class="flex items-baseline gap-2">
             <span class="text-3xl font-display font-bold text-primary leading-none">12</span>
             <span class="text-xs text-success font-semibold">+3 new</span>
@@ -147,7 +150,9 @@
     <div class="grid md:grid-cols-3 gap-6 lg:gap-10">
       <%!-- Step 1 --%>
       <div class="relative group">
-        <div class="text-[7rem] font-display font-bold text-primary/[0.06] leading-none select-none absolute -top-8 -left-2">1</div>
+        <div class="text-[7rem] font-display font-bold text-primary/[0.06] leading-none select-none absolute -top-8 -left-2">
+          1
+        </div>
         <div class="relative space-y-3 pt-10">
           <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
             <.icon name="hero-link-solid" class="size-5 text-primary" />
@@ -162,7 +167,9 @@
 
       <%!-- Step 2 --%>
       <div class="relative group">
-        <div class="text-[7rem] font-display font-bold text-accent/[0.08] leading-none select-none absolute -top-8 -left-2">2</div>
+        <div class="text-[7rem] font-display font-bold text-accent/[0.08] leading-none select-none absolute -top-8 -left-2">
+          2
+        </div>
         <div class="relative space-y-3 pt-10">
           <div class="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center">
             <.icon name="hero-play-solid" class="size-5 text-accent" />
@@ -177,7 +184,9 @@
 
       <%!-- Step 3 --%>
       <div class="relative group">
-        <div class="text-[7rem] font-display font-bold text-secondary/[0.08] leading-none select-none absolute -top-8 -left-2">3</div>
+        <div class="text-[7rem] font-display font-bold text-secondary/[0.08] leading-none select-none absolute -top-8 -left-2">
+          3
+        </div>
         <div class="relative space-y-3 pt-10">
           <div class="w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center">
             <.icon name="hero-academic-cap-solid" class="size-5 text-secondary" />
@@ -199,10 +208,6 @@
     <div class="grid lg:grid-cols-12 gap-12 lg:gap-16">
       <%!-- Left: headline + pull quote --%>
       <div class="lg:col-span-5 space-y-8">
-        <div class="inline-flex items-center gap-2 text-sm font-semibold text-primary">
-          <.icon name="hero-beaker-solid" class="size-4" />
-          Backed by research
-        </div>
         <h2 class="font-display text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
           This isn't a new idea.<br />
           <span class="text-primary">It's a proven one.</span>
@@ -234,21 +239,6 @@
           </p>
         </div>
 
-        <%!-- Finding 2 --%>
-        <div class="rounded-xl bg-base-100 border border-base-300/50 p-6 space-y-2">
-          <div class="flex items-center gap-3">
-            <div class="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center shrink-0">
-              <.icon name="hero-chart-bar-solid" class="size-4 text-accent" />
-            </div>
-            <h3 class="font-display font-semibold">The 90&ndash;98% sweet spot</h3>
-          </div>
-          <p class="text-sm text-base-content/50 leading-relaxed pl-11">
-            Research consistently shows learners need to understand 90&ndash;98% of what they hear or read.
-            This allows meaningful engagement while still being challenged by new material.
-            That's exactly what level-matched content provides.
-          </p>
-        </div>
-
         <%!-- Finding 3 --%>
         <div class="rounded-xl bg-base-100 border border-base-300/50 p-6 space-y-2">
           <div class="flex items-center gap-3">
@@ -276,19 +266,6 @@
             A 2025 study found significant proficiency gains across all levels in adults who read
             level-matched texts&mdash;with no interaction or instruction involved.
             Sustained input builds vocabulary, grammatical accuracy, and fluency simultaneously.
-          </p>
-        </div>
-
-        <%!-- Honest nuance --%>
-        <div class="rounded-xl border border-dashed border-base-300/60 p-5 flex gap-3">
-          <div class="shrink-0 mt-0.5">
-            <.icon name="hero-scale-solid" class="size-4 text-base-content/20" />
-          </div>
-          <p class="text-sm text-base-content/40 leading-relaxed">
-            <strong class="text-base-content/50 font-medium">The honest nuance:</strong>
-            Meta-analyses confirm that explicit instruction helps with complex grammar.
-            Most experts today agree comprehensible input is a powerful foundation&mdash;best
-            combined with some output practice. Langu gives you the foundation.
           </p>
         </div>
       </div>
@@ -325,8 +302,12 @@
           No waiting, no transcription cost.
         </p>
         <div class="flex gap-2">
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-success/10 text-success font-medium">Free</span>
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">Instant</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-success/10 text-success font-medium">
+            Free
+          </span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">
+            Instant
+          </span>
         </div>
       </div>
 
@@ -346,8 +327,12 @@
           precise timestamps. Supports files up to 200MB.
         </p>
         <div class="flex gap-2">
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">Word-level</span>
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-accent/10 text-accent font-medium">RSS feeds</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-info/10 text-info font-medium">
+            Word-level
+          </span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-accent/10 text-accent font-medium">
+            RSS feeds
+          </span>
         </div>
       </div>
 
@@ -367,8 +352,12 @@
           Pick your CEFR level. Choose from multiple voices. Content made just for you.
         </p>
         <div class="flex gap-2">
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-medium">6 formats</span>
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-warning/10 text-warning font-medium">A1&ndash;C2</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-secondary/10 text-secondary font-medium">
+            6 formats
+          </span>
+          <span class="text-[11px] px-2 py-0.5 rounded-full bg-warning/10 text-warning font-medium">
+            A1&ndash;C2
+          </span>
         </div>
       </div>
     </div>
@@ -392,9 +381,15 @@
               <div class="text-sm text-base-content/30">What does this mean?</div>
             </div>
             <div class="grid grid-cols-3 gap-2 p-4 pt-0">
-              <div class="btn btn-sm btn-outline border-error/30 text-error hover:bg-error/10 hover:border-error/30">Hard</div>
-              <div class="btn btn-sm btn-outline border-warning/30 text-warning hover:bg-warning/10 hover:border-warning/30">Good</div>
-              <div class="btn btn-sm btn-outline border-success/30 text-success hover:bg-success/10 hover:border-success/30">Easy</div>
+              <div class="btn btn-sm btn-outline border-error/30 text-error hover:bg-error/10 hover:border-error/30">
+                Hard
+              </div>
+              <div class="btn btn-sm btn-outline border-warning/30 text-warning hover:bg-warning/10 hover:border-warning/30">
+                Good
+              </div>
+              <div class="btn btn-sm btn-outline border-success/30 text-success hover:bg-success/10 hover:border-success/30">
+                Easy
+              </div>
             </div>
           </div>
         </div>
@@ -403,8 +398,7 @@
       <%!-- Copy --%>
       <div class="order-1 lg:order-2 space-y-5">
         <div class="inline-flex items-center gap-2 text-sm font-semibold text-secondary">
-          <.icon name="hero-arrow-path-solid" class="size-4" />
-          Spaced Repetition
+          <.icon name="hero-arrow-path-solid" class="size-4" /> Spaced Repetition
         </div>
         <h2 class="font-display text-3xl sm:text-4xl font-bold tracking-tight leading-tight">
           Words you save<br />grow roots.
@@ -432,8 +426,7 @@
     </p>
     <div class="flex flex-col sm:flex-row gap-3 justify-center pt-2">
       <a href="/users/register" class="btn btn-primary btn-lg shadow-lg shadow-primary/25 gap-2">
-        Create free account
-        <.icon name="hero-arrow-right" class="size-5" />
+        Create free account <.icon name="hero-arrow-right" class="size-5" />
       </a>
       <a href="/users/log-in" class="btn btn-ghost btn-lg">
         Log in
