@@ -43,6 +43,29 @@
         <.link href={~p"/practice"} class="text-sm font-medium text-base-content/60 hover:text-base-content transition-colors">Practice</.link>
         <.link href={~p"/create"} class="text-sm font-medium text-base-content/60 hover:text-base-content transition-colors">Create</.link>
         <div class="w-px h-5 bg-base-300 hidden sm:block"></div>
+        <%!-- Language switcher --%>
+        <div class="dropdown dropdown-end">
+          <div tabindex="0" role="button" class="flex items-center gap-1.5 text-sm font-medium text-base-content/60 hover:text-base-content transition-colors cursor-pointer">
+            <span><%= %{"fr" => "🇫🇷", "es" => "🇪🇸", "de" => "🇩🇪", "en" => "🇬🇧"}[@current_scope.learning_language] || "🌐" %></span>
+            <span class="uppercase text-xs tracking-wider"><%= @current_scope.learning_language %></span>
+          </div>
+          <ul tabindex="0" class="dropdown-content mt-2 p-1 bg-base-100 rounded-xl border border-base-300/60 shadow-lg w-40 z-50">
+            <%= for {code, name, flag} <- [{"fr", "French", "🇫🇷"}, {"es", "Spanish", "🇪🇸"}, {"de", "German", "🇩🇪"}, {"en", "English", "🇬🇧"}] do %>
+              <li>
+                <form action={~p"/users/set-language"} method="post" class="contents">
+                  <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+                  <input type="hidden" name="language" value={code} />
+                  <button
+                    type="submit"
+                    class={"flex items-center gap-2.5 w-full px-3 py-2 text-sm rounded-lg transition-colors #{if @current_scope.learning_language == code, do: "bg-primary/10 text-primary font-medium", else: "text-base-content/60 hover:bg-base-200"}"}
+                  >
+                    <span><%= flag %></span> <%= name %>
+                  </button>
+                </form>
+              </li>
+            <% end %>
+          </ul>
+        </div>
         <.link href={~p"/users/settings"} class="text-sm text-base-content/40 hover:text-base-content transition-colors hidden sm:inline">Settings</.link>
         <.link href={~p"/users/log-out"} method="delete" class="text-sm text-base-content/40 hover:text-base-content transition-colors hidden sm:inline">Log out</.link>
       <% else %>

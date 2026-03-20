@@ -76,7 +76,7 @@ defmodule Langu.Accounts do
   """
   def register_user(attrs) do
     %User{}
-    |> User.email_changeset(attrs)
+    |> User.registration_changeset(attrs)
     |> Repo.insert()
     |> case do
       {:ok, user} ->
@@ -88,6 +88,22 @@ defmodule Langu.Accounts do
       error ->
         error
     end
+  end
+
+  @doc """
+  Updates the user's learning language.
+  """
+  def update_user_learning_language(user, language) do
+    user
+    |> User.learning_language_changeset(%{learning_language: language})
+    |> Repo.update()
+  end
+
+  @doc """
+  Returns a changeset for changing the learning language.
+  """
+  def change_user_learning_language(user, attrs \\ %{}) do
+    User.learning_language_changeset(user, attrs)
   end
 
   ## Settings

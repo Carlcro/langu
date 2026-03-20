@@ -16,6 +16,21 @@ defmodule LanguWeb.UserLive.Settings do
         </div>
 
         <div class="space-y-4">
+          <%!-- Language section --%>
+          <div class="rounded-2xl border border-base-300/60 bg-base-100 p-6 shadow-sm">
+            <h2 class="font-display text-lg font-semibold mb-4">Learning language</h2>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                :for={{code, name, flag} <- [{"fr", "French", "🇫🇷"}, {"es", "Spanish", "🇪🇸"}, {"de", "German", "🇩🇪"}, {"en", "English", "🇬🇧"}]}
+                phx-click="set_language"
+                phx-value-language={code}
+                class={"flex items-center gap-2.5 w-full px-4 py-3 text-sm rounded-xl border transition-colors cursor-pointer #{if @current_scope.learning_language == code, do: "border-primary bg-primary/5 text-primary font-medium", else: "border-base-300 text-base-content/50 hover:border-base-content/20"}"}
+              >
+                <span class="text-lg">{flag}</span> {name}
+              </button>
+            </div>
+          </div>
+
           <%!-- Email section --%>
           <div class="rounded-2xl border border-base-300/60 bg-base-100 p-6 shadow-sm">
             <h2 class="font-display text-lg font-semibold mb-4">Email address</h2>
@@ -109,6 +124,23 @@ defmodule LanguWeb.UserLive.Settings do
   end
 
   @impl true
+  def handle_event("set_language", %{"language" => language}, socket) do
+    user = socket.assigns.current_scope.user
+
+    case Accounts.update_user_learning_language(user, language) do
+      {:ok, updated_user} ->
+        updated_scope = Langu.Accounts.Scope.for_user(updated_user)
+
+        {:noreply,
+         socket
+         |> assign(:current_scope, updated_scope)
+         |> put_flash(:info, "Language updated!")}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Invalid language")}
+    end
+  end
+
   def handle_event("validate_email", params, socket) do
     %{"user" => user_params} = params
 

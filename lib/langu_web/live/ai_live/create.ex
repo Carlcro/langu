@@ -20,7 +20,12 @@ defmodule LanguWeb.AILive.Create do
     {"Portuguese", "pt"}
   ]
 
+  @code_to_name %{"fr" => "French", "es" => "Spanish", "de" => "German", "en" => "English", "it" => "Italian", "pt" => "Portuguese"}
+
   def mount(_params, _session, socket) do
+    lang_code = socket.assigns.current_scope.learning_language
+    lang_name = @code_to_name[lang_code] || "French"
+
     {:ok,
      assign(socket,
        page_title: "Create with AI",
@@ -29,8 +34,8 @@ defmodule LanguWeb.AILive.Create do
            "topic" => "",
            "level" => "A2",
            "content_type" => "dialogue",
-           "language" => "French",
-           "lang_code" => "fr",
+           "language" => lang_name,
+           "lang_code" => lang_code,
            "grammar_focus" => "",
          }),
        levels: @levels,

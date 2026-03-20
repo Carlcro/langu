@@ -141,7 +141,7 @@ defmodule LanguWeb.PlayerLive.Show do
         )
 
       context = build_context(segments, from, to)
-      source_lang = socket.assigns.source.language || "fr"
+      source_lang = socket.assigns.source.language || socket.assigns.current_scope.learning_language
       send(self(), {:translate, selected_text, source_lang, "en", context})
 
       {:noreply, socket}

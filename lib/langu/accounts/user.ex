@@ -2,14 +2,39 @@ defmodule Langu.Accounts.User do
   use Ecto.Schema
   import Ecto.Changeset
 
+  @supported_languages ~w(fr es de en)
+
   schema "users" do
     field :email, :string
     field :password, :string, virtual: true, redact: true
     field :hashed_password, :string, redact: true
     field :confirmed_at, :utc_datetime
     field :authenticated_at, :utc_datetime, virtual: true
+    field :learning_language, :string, default: "fr"
 
     timestamps(type: :utc_datetime)
+  end
+
+  def supported_languages, do: @supported_languages
+
+  @doc """
+  A changeset for registration (email + learning_language).
+  """
+  def registration_changeset(user, attrs, opts \\ []) do
+    user
+    |> cast(attrs, [:email, :learning_language])
+    |> validate_email(opts)
+    |> validate_inclusion(:learning_language, @supported_languages)
+  end
+
+  @doc """
+  A changeset for updating learning language only.
+  """
+  def learning_language_changeset(user, attrs) do
+    user
+    |> cast(attrs, [:learning_language])
+    |> validate_required([:learning_language])
+    |> validate_inclusion(:learning_language, @supported_languages)
   end
 
   @doc """

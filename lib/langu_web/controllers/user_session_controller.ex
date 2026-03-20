@@ -59,6 +59,22 @@ defmodule LanguWeb.UserSessionController do
     |> create(params, "Password updated successfully!")
   end
 
+  def set_language(conn, %{"language" => language}) do
+    user = conn.assigns.current_scope.user
+
+    case Accounts.update_user_learning_language(user, language) do
+      {:ok, _user} ->
+        # Redirect back to where they came from, or library
+        return_to = get_req_header(conn, "referer") |> List.first() || ~p"/library"
+        redirect(conn, to: URI.parse(return_to).path || ~p"/library")
+
+      {:error, _} ->
+        conn
+        |> put_flash(:error, "Invalid language")
+        |> redirect(to: ~p"/library")
+    end
+  end
+
   def delete(conn, _params) do
     conn
     |> put_flash(:info, "Logged out successfully.")

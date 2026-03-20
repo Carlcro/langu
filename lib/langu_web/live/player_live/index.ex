@@ -5,7 +5,8 @@ defmodule LanguWeb.PlayerLive.Index do
   alias Langu.Content.{YouTube, Podcast, RSS, LevelDetector, ContentWorker}
 
   def mount(_params, _session, socket) do
-    sources = Content.list_all_sources()
+    lang = socket.assigns.current_scope.learning_language
+    sources = Content.list_all_sources(%{language: lang})
 
     {:ok,
      socket
@@ -18,6 +19,7 @@ defmodule LanguWeb.PlayerLive.Index do
        feed_url: nil,
        filter_level: nil,
        filter_type: nil,
+       filter_language: lang,
        show_add_form: false,
        editing_title: nil
      )
@@ -32,13 +34,15 @@ defmodule LanguWeb.PlayerLive.Index do
 
   def handle_event("filter_level", %{"level" => level}, socket) do
     level = if level == "", do: nil, else: level
-    sources = Content.list_all_sources(%{level: level, type: socket.assigns.filter_type})
+    filters = %{level: level, type: socket.assigns.filter_type, language: socket.assigns.filter_language}
+    sources = Content.list_all_sources(filters)
     {:noreply, assign(socket, sources: sources, filter_level: level)}
   end
 
   def handle_event("filter_type", %{"type" => type}, socket) do
     type = if type == "", do: nil, else: type
-    sources = Content.list_all_sources(%{level: socket.assigns.filter_level, type: type})
+    filters = %{level: socket.assigns.filter_level, type: type, language: socket.assigns.filter_language}
+    sources = Content.list_all_sources(filters)
     {:noreply, assign(socket, sources: sources, filter_type: type)}
   end
 

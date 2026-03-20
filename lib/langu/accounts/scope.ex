@@ -18,7 +18,7 @@ defmodule Langu.Accounts.Scope do
 
   alias Langu.Accounts.User
 
-  defstruct user: nil
+  defstruct user: nil, learning_language: "fr"
 
   @doc """
   Creates a scope for the given user.
@@ -26,7 +26,7 @@ defmodule Langu.Accounts.Scope do
   Returns nil if no user is given.
   """
   def for_user(%User{} = user) do
-    %__MODULE__{user: user}
+    %__MODULE__{user: user, learning_language: user.learning_language || "fr"}
   end
 
   def for_user(nil), do: nil

@@ -5,8 +5,9 @@ defmodule LanguWeb.PracticeLive.Index do
 
   def mount(_params, _session, socket) do
     user_id = socket.assigns.current_scope.user.id
-    due_words = Vocabulary.list_due_words(user_id)
-    all_words = Vocabulary.list_saved_words(user_id)
+    lang = socket.assigns.current_scope.learning_language
+    due_words = Vocabulary.list_due_words(user_id, lang)
+    all_words = Vocabulary.list_saved_words(user_id, lang)
 
     socket =
       socket
@@ -41,7 +42,8 @@ defmodule LanguWeb.PracticeLive.Index do
   # JS hook fires when all cards are done
   def handle_event("session_complete", %{"reviewed" => reviewed}, socket) do
     user_id = socket.assigns.current_scope.user.id
-    all_words = Vocabulary.list_saved_words(user_id)
+    lang = socket.assigns.current_scope.learning_language
+    all_words = Vocabulary.list_saved_words(user_id, lang)
 
     {:noreply,
      assign(socket,
@@ -53,7 +55,8 @@ defmodule LanguWeb.PracticeLive.Index do
 
   def handle_event("restart", _params, socket) do
     user_id = socket.assigns.current_scope.user.id
-    due_words = Vocabulary.list_due_words(user_id)
+    lang = socket.assigns.current_scope.learning_language
+    due_words = Vocabulary.list_due_words(user_id, lang)
 
     socket =
       socket

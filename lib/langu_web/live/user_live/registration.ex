@@ -4,6 +4,13 @@ defmodule LanguWeb.UserLive.Registration do
   alias Langu.Accounts
   alias Langu.Accounts.User
 
+  @languages [
+    {"fr", "French", "🇫🇷"},
+    {"es", "Spanish", "🇪🇸"},
+    {"de", "German", "🇩🇪"},
+    {"en", "English", "🇬🇧"}
+  ]
+
   @impl true
   def render(assigns) do
     ~H"""
@@ -18,6 +25,27 @@ defmodule LanguWeb.UserLive.Registration do
 
         <div class="rounded-2xl border border-base-300/60 bg-base-100 p-6 shadow-sm">
           <.form for={@form} id="registration_form" phx-submit="save" phx-change="validate">
+            <div class="mb-4">
+              <label class="block text-sm font-medium mb-2">I want to learn</label>
+              <div class="grid grid-cols-2 gap-2">
+                <label
+                  :for={{code, name, flag} <- @languages}
+                  class="radio-pill radio-pill-primary"
+                >
+                  <input
+                    type="radio"
+                    name={@form[:learning_language].name}
+                    value={code}
+                    checked={to_string(@form[:learning_language].value) == code}
+                    class="hidden"
+                  />
+                  <span class="flex items-center gap-2 text-sm font-medium">
+                    <span class="text-base">{flag}</span> {name}
+                  </span>
+                </label>
+              </div>
+            </div>
+
             <.input
               field={@form[:email]}
               type="email"
@@ -52,16 +80,19 @@ defmodule LanguWeb.UserLive.Registration do
   end
 
   def mount(_params, _session, socket) do
-    changeset = Accounts.change_user_email(%User{}, %{}, validate_unique: false)
+    changeset = User.registration_changeset(%User{}, %{}, validate_unique: false)
 
-    {:ok, assign_form(socket, changeset), temporary_assigns: [form: nil]}
+    {:ok,
+     socket
+     |> assign(:languages, @languages)
+     |> assign_form(changeset),
+     temporary_assigns: [form: nil]}
   end
 
   @impl true
   def handle_event("save", %{"user" => user_params}, socket) do
     case Accounts.register_user(user_params) do
       {:ok, user} ->
-        # Generate a login token and redirect to log the user in directly
         token = Accounts.create_login_token(user)
 
         {:noreply,
@@ -75,7 +106,7 @@ defmodule LanguWeb.UserLive.Registration do
   end
 
   def handle_event("validate", %{"user" => user_params}, socket) do
-    changeset = Accounts.change_user_email(%User{}, user_params, validate_unique: false)
+    changeset = User.registration_changeset(%User{}, user_params, validate_unique: false)
     {:noreply, assign_form(socket, Map.put(changeset, :action, :validate))}
   end
 

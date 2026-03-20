@@ -26,9 +26,16 @@ defmodule Langu.Content do
 
   defp apply_filters(query, filters) do
     query
+    |> maybe_filter_language(filters)
     |> maybe_filter_level(filters)
     |> maybe_filter_type(filters)
   end
+
+  defp maybe_filter_language(query, %{language: lang}) when is_binary(lang) and lang != "" do
+    where(query, language: ^lang)
+  end
+
+  defp maybe_filter_language(query, _), do: query
 
   defp maybe_filter_level(query, %{level: level}) when level in ~w(A1 A2 B1 B2 C1 C2) do
     where(query, level: ^level)

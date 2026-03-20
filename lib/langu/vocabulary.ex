@@ -90,22 +90,32 @@ defmodule Langu.Vocabulary do
     |> Repo.get(id)
   end
 
-  def list_saved_words(user_id) do
+  def list_saved_words(user_id, language \\ nil) do
     SavedWord
     |> where(user_id: ^user_id)
+    |> maybe_filter_language(language)
     |> preload(:translation)
     |> order_by(desc: :inserted_at)
     |> Repo.all()
   end
 
-  def list_due_words(user_id) do
+  def list_due_words(user_id, language \\ nil) do
     now = DateTime.utc_now()
 
     SavedWord
     |> where(user_id: ^user_id)
     |> where([sw], is_nil(sw.next_review_at) or sw.next_review_at <= ^now)
+    |> maybe_filter_language(language)
     |> preload(:translation)
     |> Repo.all()
+  end
+
+  defp maybe_filter_language(query, nil), do: query
+
+  defp maybe_filter_language(query, language) do
+    query
+    |> join(:inner, [sw], t in Translation, on: sw.translation_id == t.id)
+    |> where([sw, t], t.source_language == ^language)
   end
 
   def save_word(user, translation, source \\ nil) do

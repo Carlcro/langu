@@ -62,6 +62,7 @@ defmodule LanguWeb.Router do
     end
 
     post "/users/update-password", UserSessionController, :update_password
+    post "/users/set-language", UserSessionController, :set_language
     get "/vocabulary/export", VocabularyController, :export
   end
 
