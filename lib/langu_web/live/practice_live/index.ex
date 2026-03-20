@@ -8,42 +8,46 @@ defmodule LanguWeb.PracticeLive.Index do
     due_words = Vocabulary.list_due_words(user_id)
     all_words = Vocabulary.list_saved_words(user_id)
 
-    {:ok,
-     assign(socket,
-       due_words: due_words,
-       all_words: all_words,
-       current_card: List.first(due_words),
-       remaining: length(due_words),
-       revealed: false,
-       session_done: due_words == [],
-       reviewed_count: 0,
-       page_title: "Practice"
-     )}
+    socket =
+      socket
+      |> assign(
+        all_words: all_words,
+        session_done: due_words == [],
+        reviewed_count: 0,
+        page_title: "Practice"
+      )
+
+    socket =
+      if connected?(socket) && due_words != [] do
+        push_event(socket, "flashcard_deck", %{
+          cards: Enum.map(due_words, &card_json/1),
+          total: length(due_words)
+        })
+      else
+        socket
+      end
+
+    {:ok, socket}
   end
 
-  def handle_event("reveal", _params, socket) do
-    {:noreply, assign(socket, revealed: true)}
+  # JS hook fires this for each rating — just do SM-2 in the background
+  def handle_event("card_rated", %{"id" => id, "quality" => quality}, socket) do
+    user_id = socket.assigns.current_scope.user.id
+    word = Vocabulary.get_saved_word(user_id, id)
+    if word, do: Vocabulary.review_word(word, quality)
+    {:noreply, socket}
   end
 
-  def handle_event("rate", %{"quality" => quality_str}, socket) do
-    quality = String.to_integer(quality_str)
-    card = socket.assigns.current_card
-
-    {:ok, _updated} = Vocabulary.review_word(card, quality)
-
-    # Move to next card
-    remaining = socket.assigns.due_words |> tl()
-    next_card = List.first(remaining)
-    reviewed = socket.assigns.reviewed_count + 1
+  # JS hook fires when all cards are done
+  def handle_event("session_complete", %{"reviewed" => reviewed}, socket) do
+    user_id = socket.assigns.current_scope.user.id
+    all_words = Vocabulary.list_saved_words(user_id)
 
     {:noreply,
      assign(socket,
-       due_words: remaining,
-       current_card: next_card,
-       remaining: length(remaining),
-       revealed: false,
-       session_done: remaining == [],
-       reviewed_count: reviewed
+       session_done: true,
+       reviewed_count: reviewed,
+       all_words: all_words
      )}
   end
 
@@ -51,164 +55,176 @@ defmodule LanguWeb.PracticeLive.Index do
     user_id = socket.assigns.current_scope.user.id
     due_words = Vocabulary.list_due_words(user_id)
 
-    {:noreply,
-     assign(socket,
-       due_words: due_words,
-       current_card: List.first(due_words),
-       remaining: length(due_words),
-       revealed: false,
-       session_done: due_words == [],
-       reviewed_count: 0
-     )}
+    socket =
+      socket
+      |> assign(session_done: due_words == [], reviewed_count: 0)
+      |> push_event("flashcard_deck", %{
+        cards: Enum.map(due_words, &card_json/1),
+        total: length(due_words)
+      })
+
+    {:noreply, socket}
+  end
+
+  defp card_json(sw) do
+    %{
+      id: sw.id,
+      word: sw.translation.word,
+      pronunciation: sw.translation.pronunciation || "",
+      translation: sw.translation.translation,
+      grammar_notes: sw.translation.grammar_notes || "",
+      strength: sw.strength,
+      review_count: sw.review_count
+    }
   end
 
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope}>
-      <div class="space-y-6 max-w-lg mx-auto">
-        <.header>
-          Practice
-          <:actions>
-            <%= if @all_words != [] do %>
-              <.link href={~p"/vocabulary/export"} class="btn btn-sm btn-outline gap-1.5">
-                <.icon name="hero-arrow-down-tray" class="size-4" /> Export for Anki
-              </.link>
-            <% end %>
-          </:actions>
-          <:subtitle>
-            <%= if @session_done do %>
-              All caught up!
-            <% else %>
-              {@ remaining} card{if @remaining != 1, do: "s"} remaining
-            <% end %>
-          </:subtitle>
-        </.header>
+    <Layouts.app flash={@flash} current_scope={@current_scope} max_width="max-w-xl">
+      <div class="space-y-8">
+        <%!-- Header --%>
+        <div class="flex items-end justify-between">
+          <div>
+            <h1 class="font-display text-2xl font-bold tracking-tight">Practice</h1>
+            <p id="practice-subtitle" class="text-base-content/40 text-sm mt-0.5">
+              <%= if @session_done do %>
+                All caught up
+              <% else %>
+                <span data-fc-remaining>Loading...</span>
+              <% end %>
+            </p>
+          </div>
+          <.link :if={@all_words != []} href={~p"/vocabulary/export"} class="btn btn-ghost btn-sm gap-1.5 text-base-content/40">
+            <.icon name="hero-arrow-down-tray" class="size-4" /> Anki
+          </.link>
+        </div>
 
         <%= if @session_done do %>
           <%!-- Session complete --%>
-          <div class="card bg-base-200 p-8 text-center space-y-4">
+          <div class="rounded-2xl bg-base-200 border border-base-300 p-10 text-center space-y-5">
             <%= if @reviewed_count > 0 do %>
-              <p class="text-4xl">&#127881;</p>
-              <p class="text-lg font-semibold">Session complete!</p>
-              <p class="text-base-content/60">You reviewed {@reviewed_count} card{if @reviewed_count != 1, do: "s"}.</p>
+              <div class="w-14 h-14 rounded-2xl bg-success/10 flex items-center justify-center mx-auto">
+                <.icon name="hero-check-circle-solid" class="size-8 text-success" />
+              </div>
+              <div>
+                <p class="font-display text-xl font-bold">Session complete</p>
+                <p class="text-base-content/45 mt-1">
+                  You reviewed {@reviewed_count} word{if @reviewed_count != 1, do: "s"}. Nice work.
+                </p>
+              </div>
             <% else %>
-              <p class="text-lg font-semibold">No cards due for review</p>
-              <p class="text-base-content/60">
-                <%= if @all_words == [] do %>
-                  Save words from the player to build your deck.
-                <% else %>
-                  Come back later when words are due.
-                <% end %>
-              </p>
+              <div class="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto">
+                <.icon name="hero-clock-solid" class="size-8 text-primary/50" />
+              </div>
+              <div>
+                <p class="font-display text-xl font-bold">Nothing due right now</p>
+                <p class="text-base-content/45 mt-1">
+                  <%= if @all_words == [] do %>
+                    Save words while watching content to build your deck.
+                  <% else %>
+                    Your words are resting. Come back when they're ready.
+                  <% end %>
+                </p>
+              </div>
             <% end %>
 
-            <div class="flex gap-2 justify-center">
-              <.link navigate={~p"/library"} class="btn btn-primary">
-                <.icon name="hero-play" class="size-5" /> Go to Library
+            <div class="flex gap-3 justify-center pt-2">
+              <.link navigate={~p"/library"} class="btn btn-primary btn-sm gap-1.5">
+                <.icon name="hero-play-solid" class="size-4" /> Browse content
               </.link>
-              <%= if @all_words != [] do %>
-                <button class="btn btn-outline" phx-click="restart">
-                  <.icon name="hero-arrow-path" class="size-5" /> Check Again
-                </button>
-              <% end %>
+              <button :if={@all_words != []} class="btn btn-ghost btn-sm gap-1.5" phx-click="restart">
+                <.icon name="hero-arrow-path" class="size-4" /> Check again
+              </button>
             </div>
           </div>
 
-          <%!-- Word list --%>
+          <%!-- Deck overview --%>
           <%= if @all_words != [] do %>
-            <div class="space-y-2">
-              <h2 class="text-lg font-semibold">Your Deck ({length(@all_words)} words)</h2>
-              <div class="overflow-x-auto">
-                <table class="table table-sm">
-                  <thead>
-                    <tr>
-                      <th>Word</th>
-                      <th>Translation</th>
-                      <th>Strength</th>
-                      <th>Next Review</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr :for={sw <- @all_words}>
-                      <td class="font-medium">{sw.translation.word}</td>
-                      <td>{sw.translation.translation}</td>
-                      <td>
-                        <div class="flex gap-0.5">
-                          <div
-                            :for={i <- 1..5}
-                            class={[
-                              "w-2 h-2 rounded-full",
-                              i <= sw.strength && "bg-primary",
-                              i > sw.strength && "bg-base-300"
-                            ]}
-                          />
-                        </div>
-                      </td>
-                      <td class="text-xs text-base-content/50">
-                        {format_next_review(sw.next_review_at)}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+            <div class="space-y-3">
+              <h2 class="font-display text-lg font-semibold">
+                Your deck
+                <span class="text-base-content/30 font-normal text-sm ml-1">{length(@all_words)}</span>
+              </h2>
+              <div class="space-y-1.5">
+                <div
+                  :for={sw <- @all_words}
+                  class="flex items-center gap-3 rounded-lg bg-base-200/60 border border-base-300/40 px-4 py-2.5"
+                >
+                  <div class="flex-1 min-w-0">
+                    <span class="font-semibold text-sm">{sw.translation.word}</span>
+                    <span class="text-base-content/35 text-sm ml-2">{sw.translation.translation}</span>
+                  </div>
+                  <div class="flex gap-[3px] shrink-0">
+                    <div
+                      :for={i <- 1..5}
+                      class={[
+                        "w-1.5 h-4 rounded-sm",
+                        i <= sw.strength && "bg-primary/70",
+                        i > sw.strength && "bg-base-300"
+                      ]}
+                    />
+                  </div>
+                  <span class="text-[11px] text-base-content/30 tabular-nums w-8 text-right shrink-0">
+                    {format_next_review(sw.next_review_at)}
+                  </span>
+                </div>
               </div>
             </div>
           <% end %>
         <% else %>
-          <%!-- Flashcard --%>
-          <div class="card bg-base-200 p-8 min-h-64 flex flex-col items-center justify-center space-y-6">
-            <%!-- Front: source word --%>
-            <div class="text-center space-y-2">
-              <p class="text-3xl font-bold">{@current_card.translation.word}</p>
-              <p class="text-sm text-base-content/50">{@current_card.translation.pronunciation}</p>
+          <%!-- JS-managed flashcard — all interactions are instant, server does SM-2 in background --%>
+          <div id="flashcard-area" phx-hook="Flashcard" phx-update="ignore">
+            <%!-- Progress bar --%>
+            <div class="h-1 rounded-full bg-base-300 overflow-hidden mb-8">
+              <div data-fc-progress class="h-full bg-primary rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
             </div>
 
-            <%= if @revealed do %>
-              <%!-- Back: translation + notes --%>
-              <div class="divider"></div>
-              <div class="text-center space-y-2">
-                <p class="text-2xl">{@current_card.translation.translation}</p>
-                <%= if @current_card.translation.grammar_notes != "" do %>
-                  <p class="text-sm text-base-content/60">{@current_card.translation.grammar_notes}</p>
-                <% end %>
-              </div>
+            <%!-- Card --%>
+            <div class="flashcard-scene">
+              <div data-fc-inner class="flashcard-inner">
+                <%!-- FRONT --%>
+                <div data-fc-front class="flashcard-front rounded-2xl bg-base-200 border border-base-300 cursor-pointer">
+                  <div class="flex flex-col items-center justify-center text-center h-full px-8 py-12 space-y-4">
+                    <div class="space-y-1.5">
+                      <p data-fc-word class="font-display text-4xl font-bold tracking-tight"></p>
+                      <p data-fc-pron class="text-sm text-base-content/35"></p>
+                    </div>
+                    <p class="text-xs text-base-content/20 mt-4">Tap to reveal</p>
+                  </div>
+                </div>
 
-              <%!-- Rating buttons --%>
-              <div class="flex gap-2 flex-wrap justify-center pt-4">
-                <button class="btn btn-sm btn-error" phx-click="rate" phx-value-quality="1">
-                  Forgot
-                </button>
-                <button class="btn btn-sm btn-warning" phx-click="rate" phx-value-quality="3">
-                  Hard
-                </button>
-                <button class="btn btn-sm btn-success" phx-click="rate" phx-value-quality="4">
-                  Good
-                </button>
-                <button class="btn btn-sm btn-info" phx-click="rate" phx-value-quality="5">
-                  Easy
-                </button>
-              </div>
-            <% else %>
-              <%!-- Reveal button --%>
-              <button class="btn btn-primary btn-wide" phx-click="reveal">
-                Show Answer
-              </button>
-            <% end %>
-          </div>
+                <%!-- BACK --%>
+                <div class="flashcard-back rounded-2xl bg-base-200 border border-base-300 flex flex-col">
+                  <div class="flex-1 flex flex-col items-center justify-center text-center px-8 py-8 space-y-4">
+                    <p data-fc-word-sm class="text-sm text-base-content/30 font-medium"></p>
+                    <div class="space-y-1.5">
+                      <p data-fc-trans class="font-display text-3xl font-bold tracking-tight"></p>
+                      <p data-fc-pron-back class="text-sm text-base-content/35"></p>
+                      <p data-fc-gram class="text-sm text-base-content/40 max-w-xs leading-relaxed mt-2 hidden"></p>
+                    </div>
+                  </div>
 
-          <%!-- Strength indicator --%>
-          <div class="flex items-center gap-2 justify-center text-sm text-base-content/60">
-            <span>Strength:</span>
-            <div class="flex gap-0.5">
-              <div
-                :for={i <- 1..5}
-                class={[
-                  "w-3 h-3 rounded-full",
-                  i <= @current_card.strength && "bg-primary",
-                  i > @current_card.strength && "bg-base-300"
-                ]}
-              />
+                  <div class="grid grid-cols-4 border-t border-base-300 rounded-b-2xl overflow-hidden">
+                    <button data-rate="1" class="py-3.5 text-sm font-medium text-error hover:bg-error/10 transition-colors cursor-pointer border-r border-base-300">Forgot</button>
+                    <button data-rate="3" class="py-3.5 text-sm font-medium text-warning hover:bg-warning/10 transition-colors cursor-pointer border-r border-base-300">Hard</button>
+                    <button data-rate="4" class="py-3.5 text-sm font-medium text-success hover:bg-success/10 transition-colors cursor-pointer border-r border-base-300">Good</button>
+                    <button data-rate="5" class="py-3.5 text-sm font-medium text-info hover:bg-info/10 transition-colors cursor-pointer">Easy</button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <span>Review #{@current_card.review_count + 1}</span>
+
+            <%!-- Meta --%>
+            <div class="flex items-center justify-center gap-4 text-xs text-base-content/30 mt-6">
+              <div class="flex items-center gap-1.5">
+                <div class="flex gap-[3px]">
+                  <div :for={_ <- 1..5} data-fc-str class="w-1.5 h-3 rounded-sm bg-base-300"></div>
+                </div>
+                <span>Strength</span>
+              </div>
+              <span class="text-base-content/15">&middot;</span>
+              <span data-fc-review>Review #1</span>
+            </div>
           </div>
         <% end %>
       </div>

@@ -84,6 +84,12 @@ defmodule Langu.Vocabulary do
 
   # --- Saved Words ---
 
+  def get_saved_word(user_id, id) do
+    SavedWord
+    |> where(user_id: ^user_id)
+    |> Repo.get(id)
+  end
+
   def list_saved_words(user_id) do
     SavedWord
     |> where(user_id: ^user_id)

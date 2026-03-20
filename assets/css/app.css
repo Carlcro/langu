@@ -219,6 +219,32 @@ body {
   background: oklch(50% 0 0 / 0.3);
 }
 
+/* Flashcard 3D flip */
+.flashcard-scene {
+  perspective: 1000px;
+}
+
+.flashcard-inner {
+  position: relative;
+  min-height: 340px;
+  transform-style: preserve-3d;
+}
+
+.flashcard-inner.flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-front,
+.flashcard-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
 /* Translation tooltip — all visibility/animation driven by JS inline styles.
    CSS only handles the arrow and bookmark burst. */
 
