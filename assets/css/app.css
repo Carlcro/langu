@@ -249,6 +249,22 @@ body {
   color: var(--color-error);
 }
 
+/* Instant hint text — show description matching the checked radio */
+form:has(input[name="content_type"][value="dialogue"]:checked) [data-hint-type="dialogue"],
+form:has(input[name="content_type"][value="interview"]:checked) [data-hint-type="interview"],
+form:has(input[name="content_type"][value="debate"]:checked) [data-hint-type="debate"],
+form:has(input[name="content_type"][value="story"]:checked) [data-hint-type="story"],
+form:has(input[name="content_type"][value="news"]:checked) [data-hint-type="news"],
+form:has(input[name="content_type"][value="monologue"]:checked) [data-hint-type="monologue"],
+form:has(input[name="level"][value="A1"]:checked) [data-hint-level="A1"],
+form:has(input[name="level"][value="A2"]:checked) [data-hint-level="A2"],
+form:has(input[name="level"][value="B1"]:checked) [data-hint-level="B1"],
+form:has(input[name="level"][value="B2"]:checked) [data-hint-level="B2"],
+form:has(input[name="level"][value="C1"]:checked) [data-hint-level="C1"],
+form:has(input[name="level"][value="C2"]:checked) [data-hint-level="C2"] {
+  display: inline;
+}
+
 /* Flashcard 3D flip */
 .flashcard-scene {
   perspective: 1000px;

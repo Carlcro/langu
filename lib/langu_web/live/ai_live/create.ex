@@ -4,14 +4,6 @@ defmodule LanguWeb.AILive.Create do
   alias Langu.Content.ContentWorker
 
   @levels ~w(A1 A2 B1 B2 C1 C2)
-  @voices [
-    {"Nova", "nova", "female"},
-    {"Shimmer", "shimmer", "female"},
-    {"Alloy", "alloy", "neutral"},
-    {"Echo", "echo", "male"},
-    {"Fable", "fable", "male"},
-    {"Onyx", "onyx", "male"}
-  ]
   @content_types [
     {"Dialogue", "dialogue", "hero-chat-bubble-left-right-solid", "Two people talking"},
     {"Interview", "interview", "hero-microphone-solid", "Host meets guest"},
@@ -40,11 +32,8 @@ defmodule LanguWeb.AILive.Create do
            "language" => "French",
            "lang_code" => "fr",
            "grammar_focus" => "",
-           "voice1" => "nova",
-           "voice2" => "echo"
          }),
        levels: @levels,
-       voices: @voices,
        content_types: @content_types,
        languages: @languages
      )}
@@ -65,10 +54,6 @@ defmodule LanguWeb.AILive.Create do
      socket
      |> put_flash(:info, "Content generation started! You can continue browsing.")
      |> push_navigate(to: ~p"/library")}
-  end
-
-  defp two_voices?(content_type) do
-    content_type in ~w(dialogue interview debate)
   end
 
   def render(assigns) do
@@ -97,7 +82,9 @@ defmodule LanguWeb.AILive.Create do
                 <span class="text-xs font-medium text-center leading-tight">{label}</span>
               </label>
             </div>
-            <p class="text-xs text-base-content/30">{topic_hint(@form[:content_type].value)}</p>
+            <div class="text-xs text-base-content/30">
+              <span :for={{_l, value, _i, _d} <- @content_types} data-hint-type={value} class="hidden">{topic_hint(value)}</span>
+            </div>
           </div>
 
           <%!-- Topic --%>
@@ -130,7 +117,9 @@ defmodule LanguWeb.AILive.Create do
                   {level}
                 </label>
               </div>
-              <p class="text-xs text-base-content/30">{level_description(@form[:level].value)}</p>
+              <div class="text-xs text-base-content/30">
+                <span :for={level <- @levels} data-hint-level={level} class="hidden">{level_description(level)}</span>
+              </div>
             </div>
 
             <%!-- Language --%>
@@ -149,49 +138,6 @@ defmodule LanguWeb.AILive.Create do
             </div>
           </div>
 
-          <%!-- Voices --%>
-          <div class="space-y-2.5">
-            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">
-              {if two_voices?(@form[:content_type].value), do: "Voices", else: "Voice"}
-            </label>
-            <div class={[
-              "grid gap-2",
-              two_voices?(@form[:content_type].value) && "sm:grid-cols-2"
-            ]}>
-              <%!-- Voice 1 --%>
-              <div class={[
-                "rounded-xl border border-base-300 p-3",
-                two_voices?(@form[:content_type].value) && "space-y-2"
-              ]}>
-                <span :if={two_voices?(@form[:content_type].value)} class="text-[11px] text-base-content/30 font-medium uppercase tracking-wider">Speaker 1</span>
-                <div class="flex flex-wrap gap-1.5">
-                  <label
-                    :for={{label, value, gender} <- @voices}
-                    class="radio-pill radio-pill-primary flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border border-base-300/50 text-base-content/40 hover:border-base-content/20"
-                  >
-                    <input type="radio" name="voice1" value={value} checked={@form[:voice1].value == value} class="hidden" />
-                    <span class={["size-1.5 rounded-full", voice_dot_color(gender)]}></span>
-                    {label}
-                  </label>
-                </div>
-              </div>
-
-              <%!-- Voice 2 (only for two-voice types) --%>
-              <div :if={two_voices?(@form[:content_type].value)} class="rounded-xl border border-base-300 p-3 space-y-2">
-                <span class="text-[11px] text-base-content/30 font-medium uppercase tracking-wider">Speaker 2</span>
-                <div class="flex flex-wrap gap-1.5">
-                  <label
-                    :for={{label, value, gender} <- @voices}
-                    class="radio-pill radio-pill-secondary flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border border-base-300/50 text-base-content/40 hover:border-base-content/20"
-                  >
-                    <input type="radio" name="voice2" value={value} checked={@form[:voice2].value == value} class="hidden" />
-                    <span class={["size-1.5 rounded-full", voice_dot_color(gender)]}></span>
-                    {label}
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
 
           <%!-- Grammar Focus --%>
           <div class="space-y-2">
@@ -228,10 +174,6 @@ defmodule LanguWeb.AILive.Create do
   defp level_description("C1"), do: "Nuanced expression, advanced grammar"
   defp level_description("C2"), do: "Near-native fluency, all registers"
   defp level_description(_), do: ""
-
-  defp voice_dot_color("female"), do: "bg-pink-400"
-  defp voice_dot_color("male"), do: "bg-blue-400"
-  defp voice_dot_color(_), do: "bg-base-content/30"
 
   defp topic_placeholder("dialogue"), do: "e.g. ordering coffee, weekend plans..."
   defp topic_placeholder("interview"), do: "e.g. a chef talks about French cuisine..."
