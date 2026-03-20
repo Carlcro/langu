@@ -9,34 +9,37 @@ defmodule LanguWeb.UserLive.Registration do
     ~H"""
     <Layouts.app flash={@flash} current_scope={@current_scope}>
       <div class="mx-auto max-w-sm">
-        <div class="text-center">
-          <.header>
-            Register for an account
-            <:subtitle>
-              Already registered?
-              <.link navigate={~p"/users/log-in"} class="font-semibold text-brand hover:underline">
-                Log in
-              </.link>
-              to your account now.
-            </:subtitle>
-          </.header>
+        <div class="text-center mb-8">
+          <h1 class="font-display text-3xl font-bold tracking-tight">Create your account</h1>
+          <p class="text-base-content/40 mt-2 text-sm">
+            Start learning through immersion.
+          </p>
         </div>
 
-        <.form for={@form} id="registration_form" phx-submit="save" phx-change="validate">
-          <.input
-            field={@form[:email]}
-            type="email"
-            label="Email"
-            autocomplete="username"
-            spellcheck="false"
-            required
-            phx-mounted={JS.focus()}
-          />
+        <div class="rounded-2xl border border-base-300/60 bg-base-100 p-6 shadow-sm">
+          <.form for={@form} id="registration_form" phx-submit="save" phx-change="validate">
+            <.input
+              field={@form[:email]}
+              type="email"
+              label="Email"
+              autocomplete="username"
+              spellcheck="false"
+              required
+              phx-mounted={JS.focus()}
+            />
 
-          <.button phx-disable-with="Creating account..." class="btn btn-primary w-full">
-            Create an account
-          </.button>
-        </.form>
+            <.button phx-disable-with="Creating account..." class="btn btn-primary w-full">
+              Get started
+            </.button>
+          </.form>
+        </div>
+
+        <p class="text-center text-sm text-base-content/30 mt-5">
+          Already have an account?
+          <.link navigate={~p"/users/log-in"} class="font-medium text-primary hover:text-primary/80 transition-colors">
+            Log in
+          </.link>
+        </p>
       </div>
     </Layouts.app>
     """
