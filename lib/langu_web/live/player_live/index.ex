@@ -46,6 +46,7 @@ defmodule LanguWeb.PlayerLive.Index do
     {:noreply, assign(socket, show_add_form: !socket.assigns.show_add_form)}
   end
 
+
   # --- URL submission ---
 
   def handle_event("submit_url", %{"url" => url}, socket) do
@@ -444,7 +445,7 @@ defmodule LanguWeb.PlayerLive.Index do
           <%!-- Divider --%>
           <div class="flex items-center gap-3">
             <div class="flex-1 h-px bg-base-300"></div>
-            <span class="text-xs text-base-content/25 font-medium">or</span>
+            <span class="text-xs text-base-content/20 font-medium">or</span>
             <div class="flex-1 h-px bg-base-300"></div>
           </div>
 
@@ -581,7 +582,7 @@ defmodule LanguWeb.PlayerLive.Index do
             <.icon name="hero-magnifying-glass" class="size-8 text-primary/50" />
           </div>
           <p class="font-display text-xl font-semibold text-base-content/60">No content found</p>
-          <p class="text-sm text-base-content/35 mt-2 max-w-xs mx-auto">
+          <p class="text-sm text-base-content/30 mt-2 max-w-xs mx-auto">
             Try a different filter or add some content to get started
           </p>
         </div>
@@ -600,7 +601,7 @@ defmodule LanguWeb.PlayerLive.Index do
                   {length(sources)} {if length(sources) == 1, do: "item", else: "items"}
                 </span>
               </div>
-              <p class="text-sm text-base-content/35 mt-0.5 pl-0.5">{level_hint(level)}</p>
+              <p class="text-sm text-base-content/30 mt-0.5 pl-0.5">{level_hint(level)}</p>
             </div>
 
             <%!-- Cards grid --%>
@@ -615,10 +616,10 @@ defmodule LanguWeb.PlayerLive.Index do
                   <div class={["w-8 h-8 rounded-lg flex items-center justify-center shrink-0", type_accent(source.type)]}>
                     <.icon name={type_icon(source.type)} class="size-4" />
                   </div>
-                  <span class="text-xs text-base-content/35 font-medium capitalize">
+                  <span class="text-xs text-base-content/30 font-medium capitalize">
                     {if source.type == "ai", do: "AI generated", else: source.type}
                   </span>
-                  <span :if={source.duration} class="text-xs text-base-content/25 ml-auto tabular-nums">
+                  <span :if={source.duration} class="text-xs text-base-content/20 ml-auto tabular-nums">
                     {format_duration(source.duration)}
                   </span>
                 </div>

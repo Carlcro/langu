@@ -310,7 +310,7 @@ defmodule LanguWeb.PlayerLive.Show do
               {@source.title || "Untitled"}
             </h1>
             <div :if={@view_mode == "split"} class="flex items-center gap-2 mt-0.5">
-              <span class="text-[11px] uppercase tracking-wider font-semibold bg-base-300 px-2 py-0.5 rounded text-base-content/45">
+              <span class="text-[11px] uppercase tracking-wider font-semibold bg-base-300 px-2 py-0.5 rounded text-base-content/40">
                 {@source.language || "?"}
               </span>
               <span :if={@source.level} class="text-[11px] uppercase tracking-wider font-semibold bg-primary/10 text-primary px-2 py-0.5 rounded">

@@ -219,6 +219,16 @@ body {
   background: oklch(50% 0 0 / 0.3);
 }
 
+/* Flash notification entrance */
+@keyframes flash-slide-in {
+  from { opacity: 0; transform: translateX(20px) scale(0.96); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.flash-in {
+  animation: flash-slide-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 /* Instant radio pill selection — CSS handles visual toggle, no server needed */
 .radio-pill {
   transition: border-color 0.15s, background-color 0.15s, color 0.15s;

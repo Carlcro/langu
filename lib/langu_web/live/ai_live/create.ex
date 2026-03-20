@@ -141,7 +141,7 @@ defmodule LanguWeb.AILive.Create do
 
           <%!-- Grammar Focus --%>
           <div class="space-y-2">
-            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Grammar focus <span class="normal-case text-base-content/25">(optional)</span></label>
+            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Grammar focus <span class="normal-case text-base-content/20">(optional)</span></label>
             <input
               type="text"
               name="grammar_focus"
@@ -149,7 +149,7 @@ defmodule LanguWeb.AILive.Create do
               placeholder="e.g. passé composé, subjunctive, reflexive verbs..."
               class="input input-bordered w-full focus:border-primary"
             />
-            <p class="text-xs text-base-content/25">The AI will naturally incorporate this grammar into the content</p>
+            <p class="text-xs text-base-content/20">The AI will naturally incorporate this grammar into the content</p>
           </div>
 
           <%!-- Generate --%>

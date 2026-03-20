@@ -108,7 +108,7 @@ defmodule LanguWeb.PracticeLive.Index do
               </div>
               <div>
                 <p class="font-display text-xl font-bold">Session complete</p>
-                <p class="text-base-content/45 mt-1">
+                <p class="text-base-content/40 mt-1">
                   You reviewed {@reviewed_count} word{if @reviewed_count != 1, do: "s"}. Nice work.
                 </p>
               </div>
@@ -118,7 +118,7 @@ defmodule LanguWeb.PracticeLive.Index do
               </div>
               <div>
                 <p class="font-display text-xl font-bold">Nothing due right now</p>
-                <p class="text-base-content/45 mt-1">
+                <p class="text-base-content/40 mt-1">
                   <%= if @all_words == [] do %>
                     Save words while watching content to build your deck.
                   <% else %>
@@ -152,7 +152,7 @@ defmodule LanguWeb.PracticeLive.Index do
                 >
                   <div class="flex-1 min-w-0">
                     <span class="font-semibold text-sm">{sw.translation.word}</span>
-                    <span class="text-base-content/35 text-sm ml-2">{sw.translation.translation}</span>
+                    <span class="text-base-content/30 text-sm ml-2">{sw.translation.translation}</span>
                   </div>
                   <div class="flex gap-[3px] shrink-0">
                     <div
@@ -187,7 +187,7 @@ defmodule LanguWeb.PracticeLive.Index do
                   <div class="flex flex-col items-center justify-center text-center h-full px-8 py-12 space-y-4">
                     <div class="space-y-1.5">
                       <p data-fc-word class="font-display text-4xl font-bold tracking-tight"></p>
-                      <p data-fc-pron class="text-sm text-base-content/35"></p>
+                      <p data-fc-pron class="text-sm text-base-content/30"></p>
                     </div>
                     <p class="text-xs text-base-content/20 mt-4">Tap to reveal</p>
                   </div>
@@ -199,16 +199,16 @@ defmodule LanguWeb.PracticeLive.Index do
                     <p data-fc-word-sm class="text-sm text-base-content/30 font-medium"></p>
                     <div class="space-y-1.5">
                       <p data-fc-trans class="font-display text-3xl font-bold tracking-tight"></p>
-                      <p data-fc-pron-back class="text-sm text-base-content/35"></p>
+                      <p data-fc-pron-back class="text-sm text-base-content/30"></p>
                       <p data-fc-gram class="text-sm text-base-content/40 max-w-xs leading-relaxed mt-2 hidden"></p>
                     </div>
                   </div>
 
                   <div class="grid grid-cols-4 border-t border-base-300 rounded-b-2xl overflow-hidden">
-                    <button data-rate="1" class="py-3.5 text-sm font-medium text-error hover:bg-error/10 transition-colors cursor-pointer border-r border-base-300">Forgot</button>
-                    <button data-rate="3" class="py-3.5 text-sm font-medium text-warning hover:bg-warning/10 transition-colors cursor-pointer border-r border-base-300">Hard</button>
-                    <button data-rate="4" class="py-3.5 text-sm font-medium text-success hover:bg-success/10 transition-colors cursor-pointer border-r border-base-300">Good</button>
-                    <button data-rate="5" class="py-3.5 text-sm font-medium text-info hover:bg-info/10 transition-colors cursor-pointer">Easy</button>
+                    <button data-rate="1" class="py-3.5 text-sm font-medium text-error hover:bg-error/10 focus-visible:bg-error/10 transition-colors cursor-pointer border-r border-base-300 outline-none">Forgot</button>
+                    <button data-rate="3" class="py-3.5 text-sm font-medium text-warning hover:bg-warning/10 focus-visible:bg-warning/10 transition-colors cursor-pointer border-r border-base-300 outline-none">Hard</button>
+                    <button data-rate="4" class="py-3.5 text-sm font-medium text-success hover:bg-success/10 focus-visible:bg-success/10 transition-colors cursor-pointer border-r border-base-300 outline-none">Good</button>
+                    <button data-rate="5" class="py-3.5 text-sm font-medium text-info hover:bg-info/10 focus-visible:bg-info/10 transition-colors cursor-pointer outline-none">Easy</button>
                   </div>
                 </div>
               </div>

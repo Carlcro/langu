@@ -56,23 +56,28 @@ defmodule LanguWeb.CoreComponents do
       id={@id}
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
       role="alert"
-      class="toast toast-top toast-end z-50"
+      class="fixed top-20 right-6 z-50 w-80 sm:w-auto sm:max-w-sm cursor-pointer flash-in"
       {@rest}
     >
       <div class={[
-        "alert w-80 sm:w-96 max-w-80 sm:max-w-96 text-wrap",
-        @kind == :info && "alert-info",
-        @kind == :error && "alert-error"
+        "flex items-center gap-3 rounded-xl border px-4 py-3.5 shadow-lg backdrop-blur-sm text-sm",
+        @kind == :info && "bg-base-100/95 border-primary/20 shadow-primary/5",
+        @kind == :error && "bg-base-100/95 border-error/20 shadow-error/5"
       ]}>
-        <.icon :if={@kind == :info} name="hero-information-circle" class="size-5 shrink-0" />
-        <.icon :if={@kind == :error} name="hero-exclamation-circle" class="size-5 shrink-0" />
-        <div>
-          <p :if={@title} class="font-semibold">{@title}</p>
-          <p>{msg}</p>
+        <div class={[
+          "shrink-0 size-5 rounded-full flex items-center justify-center",
+          @kind == :info && "bg-primary/10 text-primary",
+          @kind == :error && "bg-error/10 text-error"
+        ]}>
+          <.icon :if={@kind == :info} name="hero-check-mini" class="size-3.5" />
+          <.icon :if={@kind == :error} name="hero-exclamation-triangle-mini" class="size-3.5" />
         </div>
-        <div class="flex-1" />
-        <button type="button" class="group self-start cursor-pointer" aria-label={gettext("close")}>
-          <.icon name="hero-x-mark" class="size-5 opacity-40 group-hover:opacity-70" />
+        <div class="flex-1 min-w-0">
+          <p :if={@title} class="font-semibold text-base-content text-sm">{@title}</p>
+          <p class="text-base-content/70">{msg}</p>
+        </div>
+        <button type="button" class="shrink-0 group" aria-label={gettext("close")}>
+          <.icon name="hero-x-mark-mini" class="size-4 text-base-content/20 group-hover:text-base-content/50 transition-colors" />
         </button>
       </div>
     </div>
