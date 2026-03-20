@@ -39,17 +39,8 @@ defmodule LanguWeb.Layouts do
 
   def app(assigns) do
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1">
-        <a href="/" class="text-xl font-bold">Langu</a>
-      </div>
-      <div class="flex-none">
-        <.theme_toggle />
-      </div>
-    </header>
-
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class={["mx-auto space-y-4", @max_width]}>
+    <main class="px-6 py-10 sm:px-8 lg:px-10">
+      <div class={["mx-auto", @max_width]}>
         {render_slot(@inner_block)}
       </div>
     </main>

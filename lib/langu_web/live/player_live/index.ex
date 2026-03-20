@@ -390,7 +390,7 @@ defmodule LanguWeb.PlayerLive.Index do
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h1 class="font-display text-3xl font-bold tracking-tight">Library</h1>
-            <p class="text-base-content/45 mt-1">Explore content at your level</p>
+            <p class="text-base-content/40 text-sm mt-1">Explore content at your level</p>
           </div>
           <button phx-click="toggle_add_form" class="btn btn-primary btn-sm gap-1.5 shadow-sm shadow-primary/15">
             <.icon name="hero-plus" class="size-4" /> Add Content

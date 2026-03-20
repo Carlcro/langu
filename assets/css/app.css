@@ -219,6 +219,36 @@ body {
   background: oklch(50% 0 0 / 0.3);
 }
 
+/* Instant radio pill selection — CSS handles visual toggle, no server needed */
+.radio-pill {
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+.radio-pill-primary:has(input:checked) {
+  border-color: var(--color-primary);
+  background-color: oklch(from var(--color-primary) l c h / 0.05);
+  color: var(--color-primary);
+}
+.radio-pill-secondary:has(input:checked) {
+  border-color: var(--color-secondary);
+  background-color: oklch(from var(--color-secondary) l c h / 0.05);
+  color: var(--color-secondary);
+}
+.radio-pill-success:has(input:checked) {
+  border-color: var(--color-success);
+  background-color: oklch(from var(--color-success) l c h / 0.05);
+  color: var(--color-success);
+}
+.radio-pill-warning:has(input:checked) {
+  border-color: var(--color-warning);
+  background-color: oklch(from var(--color-warning) l c h / 0.05);
+  color: var(--color-warning);
+}
+.radio-pill-error:has(input:checked) {
+  border-color: var(--color-error);
+  background-color: oklch(from var(--color-error) l c h / 0.05);
+  color: var(--color-error);
+}
+
 /* Flashcard 3D flip */
 .flashcard-scene {
   perspective: 1000px;
@@ -291,6 +321,16 @@ body {
 
 .translation-tooltip[data-placement="below"] .tooltip-arrow {
   top: -6px;
+}
+
+/* Respect reduced motion preference globally */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Player focus mode — line opacity managed by JS */

@@ -5,20 +5,27 @@ defmodule LanguWeb.AILive.Create do
 
   @levels ~w(A1 A2 B1 B2 C1 C2)
   @voices [
-    {"Nova (female)", "nova"},
-    {"Shimmer (female)", "shimmer"},
-    {"Alloy (neutral)", "alloy"},
-    {"Echo (male)", "echo"},
-    {"Fable (male)", "fable"},
-    {"Onyx (male)", "onyx"}
+    {"Nova", "nova", "female"},
+    {"Shimmer", "shimmer", "female"},
+    {"Alloy", "alloy", "neutral"},
+    {"Echo", "echo", "male"},
+    {"Fable", "fable", "male"},
+    {"Onyx", "onyx", "male"}
   ]
   @content_types [
-    {"Dialogue", "dialogue"},
-    {"Interview", "interview"},
-    {"Debate", "debate"},
-    {"Story", "story"},
-    {"News Bulletin", "news"},
-    {"Monologue", "monologue"}
+    {"Dialogue", "dialogue", "hero-chat-bubble-left-right-solid", "Two people talking"},
+    {"Interview", "interview", "hero-microphone-solid", "Host meets guest"},
+    {"Debate", "debate", "hero-scale-solid", "Opposing views"},
+    {"Story", "story", "hero-book-open-solid", "A short narrative"},
+    {"News", "news", "hero-newspaper-solid", "Breaking story"},
+    {"Monologue", "monologue", "hero-user-solid", "One voice explains"}
+  ]
+  @languages [
+    {"French", "fr"},
+    {"Spanish", "es"},
+    {"German", "de"},
+    {"Italian", "it"},
+    {"Portuguese", "pt"}
   ]
 
   def mount(_params, _session, socket) do
@@ -38,11 +45,15 @@ defmodule LanguWeb.AILive.Create do
          }),
        levels: @levels,
        voices: @voices,
-       content_types: @content_types
+       content_types: @content_types,
+       languages: @languages
      )}
   end
 
   def handle_event("validate", params, socket) do
+    # Auto-sync lang_code from language selection
+    lang_codes = %{"French" => "fr", "Spanish" => "es", "German" => "de", "Italian" => "it", "Portuguese" => "pt"}
+    params = Map.put(params, "lang_code", Map.get(lang_codes, params["language"], "fr"))
     {:noreply, assign(socket, form: to_form(params))}
   end
 
@@ -62,180 +73,165 @@ defmodule LanguWeb.AILive.Create do
 
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope}>
-      <div class="max-w-2xl mx-auto space-y-6">
-        <.header>
-          Create with AI
-          <:subtitle>
-            Generate custom listening practice tailored to your level and interests
-          </:subtitle>
-        </.header>
+    <Layouts.app flash={@flash} current_scope={@current_scope} max_width="max-w-2xl">
+      <div class="space-y-8">
+        <%!-- Header --%>
+        <div>
+          <h1 class="font-display text-2xl font-bold tracking-tight">Create with AI</h1>
+          <p class="text-base-content/40 text-sm mt-1">
+            Generate listening practice on any topic, at your exact level
+          </p>
+        </div>
 
-        <.form for={@form} phx-submit="generate" phx-change="validate" class="space-y-6">
-          <%!-- Content Type --%>
-          <div class="form-control">
-            <label class="label"><span class="label-text font-medium">Content Type</span></label>
-            <div class="grid grid-cols-3 gap-2">
+        <.form for={@form} phx-submit="generate" phx-change="validate" class="space-y-8">
+          <%!-- Content Type — visual cards --%>
+          <div class="space-y-2.5">
+            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">What kind of content?</label>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
               <label
-                :for={{label, value} <- @content_types}
-                class={[
-                  "btn btn-sm",
-                  @form[:content_type].value == value && "btn-primary",
-                  @form[:content_type].value != value && "btn-outline"
-                ]}
+                :for={{label, value, icon, _desc} <- @content_types}
+                class="radio-pill radio-pill-primary relative flex flex-col items-center gap-1.5 rounded-xl border border-base-300 p-3 cursor-pointer text-base-content/50 hover:border-primary/30 hover:text-base-content/70"
               >
-                <input
-                  type="radio"
-                  name="content_type"
-                  value={value}
-                  checked={@form[:content_type].value == value}
-                  class="hidden"
-                    />
-                {label}
+                <input type="radio" name="content_type" value={value} checked={@form[:content_type].value == value} class="hidden" />
+                <.icon name={icon} class="size-5" />
+                <span class="text-xs font-medium text-center leading-tight">{label}</span>
               </label>
             </div>
+            <p class="text-xs text-base-content/30">{topic_hint(@form[:content_type].value)}</p>
           </div>
 
           <%!-- Topic --%>
-          <div class="form-control">
-            <label class="label"><span class="label-text font-medium">Topic</span></label>
+          <div class="space-y-2">
+            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Topic</label>
             <input
               type="text"
               name="topic"
               value={@form[:topic].value}
               placeholder={topic_placeholder(@form[:content_type].value)}
-              class="input input-bordered w-full"
+              class="input input-bordered w-full focus:border-primary"
               required
             />
-            <label class="label">
-              <span class="label-text-alt text-base-content/50">
-                {topic_hint(@form[:content_type].value)}
-              </span>
+          </div>
+
+          <%!-- Level + Language row --%>
+          <div class="grid sm:grid-cols-2 gap-6">
+            <%!-- Level --%>
+            <div class="space-y-2.5">
+              <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Level</label>
+              <div class="flex gap-1.5">
+                <label
+                  :for={level <- @levels}
+                  class={[
+                    "radio-pill flex-1 text-center py-2 rounded-lg text-sm font-medium cursor-pointer border border-base-300 text-base-content/40 hover:border-base-content/20",
+                    level_pill_class(level)
+                  ]}
+                >
+                  <input type="radio" name="level" value={level} checked={@form[:level].value == level} class="hidden" />
+                  {level}
+                </label>
+              </div>
+              <p class="text-xs text-base-content/30">{level_description(@form[:level].value)}</p>
+            </div>
+
+            <%!-- Language --%>
+            <div class="space-y-2.5">
+              <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Language</label>
+              <div class="flex gap-1.5">
+                <label
+                  :for={{lang, code} <- @languages}
+                  class="radio-pill radio-pill-primary flex-1 text-center py-2 rounded-lg text-sm font-medium cursor-pointer border border-base-300 text-base-content/40 hover:border-base-content/20"
+                >
+                  <input type="radio" name="language" value={lang} checked={@form[:language].value == lang} class="hidden" />
+                  {code}
+                </label>
+              </div>
+              <input type="hidden" name="lang_code" value={@form[:lang_code].value} />
+            </div>
+          </div>
+
+          <%!-- Voices --%>
+          <div class="space-y-2.5">
+            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">
+              {if two_voices?(@form[:content_type].value), do: "Voices", else: "Voice"}
             </label>
-          </div>
+            <div class={[
+              "grid gap-2",
+              two_voices?(@form[:content_type].value) && "sm:grid-cols-2"
+            ]}>
+              <%!-- Voice 1 --%>
+              <div class={[
+                "rounded-xl border border-base-300 p-3",
+                two_voices?(@form[:content_type].value) && "space-y-2"
+              ]}>
+                <span :if={two_voices?(@form[:content_type].value)} class="text-[11px] text-base-content/30 font-medium uppercase tracking-wider">Speaker 1</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <label
+                    :for={{label, value, gender} <- @voices}
+                    class="radio-pill radio-pill-primary flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border border-base-300/50 text-base-content/40 hover:border-base-content/20"
+                  >
+                    <input type="radio" name="voice1" value={value} checked={@form[:voice1].value == value} class="hidden" />
+                    <span class={["size-1.5 rounded-full", voice_dot_color(gender)]}></span>
+                    {label}
+                  </label>
+                </div>
+              </div>
 
-          <%!-- Level --%>
-          <div class="form-control">
-            <label class="label"><span class="label-text font-medium">CEFR Level</span></label>
-            <div class="flex gap-2">
-              <label
-                :for={level <- @levels}
-                class={[
-                  "btn btn-sm flex-1",
-                  @form[:level].value == level && "btn-primary",
-                  @form[:level].value != level && "btn-outline"
-                ]}
-              >
-                <input
-                  type="radio"
-                  name="level"
-                  value={level}
-                  checked={@form[:level].value == level}
-                  class="hidden"
-                    />
-                {level}
-              </label>
-            </div>
-            <label class="label">
-              <span class="label-text-alt text-base-content/50">
-                A1 = beginner, C2 = near-native
-              </span>
-            </label>
-          </div>
-
-          <%!-- Language --%>
-          <div class="grid grid-cols-2 gap-4">
-            <div class="form-control">
-              <label class="label"><span class="label-text font-medium">Language</span></label>
-              <select name="language" class="select select-bordered">
-                <option value="French" selected={@form[:language].value == "French"}>French</option>
-                <option value="Spanish" selected={@form[:language].value == "Spanish"}>Spanish</option>
-                <option value="German" selected={@form[:language].value == "German"}>German</option>
-                <option value="Italian" selected={@form[:language].value == "Italian"}>Italian</option>
-                <option value="Portuguese" selected={@form[:language].value == "Portuguese"}>Portuguese</option>
-              </select>
-            </div>
-            <div class="form-control">
-              <label class="label"><span class="label-text font-medium">Language code</span></label>
-              <select name="lang_code" class="select select-bordered">
-                <option value="fr" selected={@form[:lang_code].value == "fr"}>fr</option>
-                <option value="es" selected={@form[:lang_code].value == "es"}>es</option>
-                <option value="de" selected={@form[:lang_code].value == "de"}>de</option>
-                <option value="it" selected={@form[:lang_code].value == "it"}>it</option>
-                <option value="pt" selected={@form[:lang_code].value == "pt"}>pt</option>
-              </select>
+              <%!-- Voice 2 (only for two-voice types) --%>
+              <div :if={two_voices?(@form[:content_type].value)} class="rounded-xl border border-base-300 p-3 space-y-2">
+                <span class="text-[11px] text-base-content/30 font-medium uppercase tracking-wider">Speaker 2</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <label
+                    :for={{label, value, gender} <- @voices}
+                    class="radio-pill radio-pill-secondary flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border border-base-300/50 text-base-content/40 hover:border-base-content/20"
+                  >
+                    <input type="radio" name="voice2" value={value} checked={@form[:voice2].value == value} class="hidden" />
+                    <span class={["size-1.5 rounded-full", voice_dot_color(gender)]}></span>
+                    {label}
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
 
-          <%!-- Grammar Focus (optional) --%>
-          <div class="form-control">
-            <label class="label"><span class="label-text font-medium">Grammar Focus (optional)</span></label>
+          <%!-- Grammar Focus --%>
+          <div class="space-y-2">
+            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Grammar focus <span class="normal-case text-base-content/25">(optional)</span></label>
             <input
               type="text"
               name="grammar_focus"
               value={@form[:grammar_focus].value}
               placeholder="e.g. passé composé, subjunctive, reflexive verbs..."
-              class="input input-bordered w-full"
+              class="input input-bordered w-full focus:border-primary"
             />
-            <label class="label">
-              <span class="label-text-alt text-base-content/50">
-                Specific grammar you want to practice — leave blank for general content
-              </span>
-            </label>
+            <p class="text-xs text-base-content/25">The AI will naturally incorporate this grammar into the content</p>
           </div>
 
-          <%!-- Voices --%>
-          <%= if two_voices?(@form[:content_type].value) do %>
-            <div class="grid grid-cols-2 gap-4">
-              <div class="form-control">
-                <label class="label"><span class="label-text font-medium">Speaker 1</span></label>
-                <select name="voice1" class="select select-bordered">
-                  <option
-                    :for={{label, value} <- @voices}
-                    value={value}
-                    selected={@form[:voice1].value == value}
-                  >
-                    {label}
-                  </option>
-                </select>
-              </div>
-              <div class="form-control">
-                <label class="label"><span class="label-text font-medium">Speaker 2</span></label>
-                <select name="voice2" class="select select-bordered">
-                  <option
-                    :for={{label, value} <- @voices}
-                    value={value}
-                    selected={@form[:voice2].value == value}
-                  >
-                    {label}
-                  </option>
-                </select>
-              </div>
-            </div>
-          <% else %>
-            <div class="form-control">
-              <label class="label"><span class="label-text font-medium">Voice</span></label>
-              <select name="voice1" class="select select-bordered">
-                <option
-                  :for={{label, value} <- @voices}
-                  value={value}
-                  selected={@form[:voice1].value == value}
-                >
-                  {label}
-                </option>
-              </select>
-            </div>
-          <% end %>
-
-          <%!-- Submit --%>
-          <button type="submit" class="btn btn-primary w-full">
-            <.icon name="hero-sparkles" class="size-5" /> Generate
+          <%!-- Generate --%>
+          <button type="submit" class="btn btn-primary w-full gap-2 shadow-sm shadow-primary/15">
+            <.icon name="hero-sparkles-solid" class="size-5" />
+            Generate content
           </button>
         </.form>
       </div>
     </Layouts.app>
     """
   end
+
+  defp level_pill_class(level) when level in ~w(A1 A2), do: "radio-pill-success"
+  defp level_pill_class(level) when level in ~w(B1 B2), do: "radio-pill-warning"
+  defp level_pill_class(_), do: "radio-pill-error"
+
+  defp level_description("A1"), do: "Simple words and phrases, present tense"
+  defp level_description("A2"), do: "Basic conversations, simple past and future"
+  defp level_description("B1"), do: "Everyday topics, varied tenses"
+  defp level_description("B2"), do: "Complex ideas, idiomatic expressions"
+  defp level_description("C1"), do: "Nuanced expression, advanced grammar"
+  defp level_description("C2"), do: "Near-native fluency, all registers"
+  defp level_description(_), do: ""
+
+  defp voice_dot_color("female"), do: "bg-pink-400"
+  defp voice_dot_color("male"), do: "bg-blue-400"
+  defp voice_dot_color(_), do: "bg-base-content/30"
 
   defp topic_placeholder("dialogue"), do: "e.g. ordering coffee, weekend plans..."
   defp topic_placeholder("interview"), do: "e.g. a chef talks about French cuisine..."
