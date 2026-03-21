@@ -2,11 +2,17 @@ defmodule LanguWeb.PlayerLive.Index do
   use LanguWeb, :live_view
 
   alias Langu.Content
-  alias Langu.Content.{YouTube, Podcast, RSS, LevelDetector, ContentWorker}
+  alias Langu.Content.{YouTube, Podcast, RSS, LevelDetector, ContentWorker, Progress}
 
   def mount(_params, _session, socket) do
     lang = socket.assigns.current_scope.learning_language
     sources = Content.list_all_sources(%{language: lang})
+
+    # Subscribe to library updates so new content appears automatically
+    if connected?(socket) do
+      user_id = socket.assigns.current_scope.user.id
+      Progress.subscribe_library(user_id)
+    end
 
     {:ok,
      socket
@@ -341,6 +347,19 @@ defmodule LanguWeb.PlayerLive.Index do
     end
   end
 
+  # --- Library auto-refresh when content is added ---
+
+  def handle_info(:library_updated, socket) do
+    filters = %{
+      level: socket.assigns.filter_level,
+      type: socket.assigns.filter_type,
+      language: socket.assigns.filter_language
+    }
+
+    sources = Content.list_all_sources(filters)
+    {:noreply, assign(socket, sources: sources)}
+  end
+
   # --- Helpers ---
 
   defp detect_and_set_level(source, segments) do
@@ -372,7 +391,7 @@ defmodule LanguWeb.PlayerLive.Index do
 
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope} max_width="max-w-6xl">
+    <Layouts.app flash={@flash} current_scope={@current_scope} bg_tasks={@bg_tasks} max_width="max-w-6xl">
       <div class="space-y-8">
         <%!-- Page header --%>
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">

@@ -13,6 +13,9 @@ defmodule Langu.Content.ContentWorker do
   def generate_ai(user, params) do
     task_id = "ai_#{System.unique_integer([:positive])}"
 
+    # Seed progress into ETS immediately so it's visible before the task runs
+    Progress.update(user.id, task_id, "Starting generation...", 0, 6)
+
     Task.Supervisor.start_child(Langu.TaskSupervisor, fn ->
       do_generate_ai(user, params, task_id)
     end)
@@ -25,6 +28,8 @@ defmodule Langu.Content.ContentWorker do
   """
   def process_youtube(user, url) do
     task_id = "yt_#{System.unique_integer([:positive])}"
+
+    Progress.update(user.id, task_id, "Starting...", 0, 3)
 
     Task.Supervisor.start_child(Langu.TaskSupervisor, fn ->
       do_process_youtube(user, url, task_id)
@@ -39,6 +44,8 @@ defmodule Langu.Content.ContentWorker do
   def process_podcast(user, url, title \\ nil) do
     task_id = "pod_#{System.unique_integer([:positive])}"
 
+    Progress.update(user.id, task_id, "Starting...", 0, 4)
+
     Task.Supervisor.start_child(Langu.TaskSupervisor, fn ->
       do_process_podcast(user, url, title, task_id)
     end)
@@ -46,11 +53,10 @@ defmodule Langu.Content.ContentWorker do
     task_id
   end
 
-  # --- AI Generation (5 steps) ---
+  # --- AI Generation (6 steps) ---
 
   defp do_generate_ai(user, params, task_id) do
-    # AI has 5 steps: script, audio gen, stitch/align, save, done
-    total = 5
+    total = 6
     Progress.update(user.id, task_id, "Writing script with AI...", 1, total)
 
     {:ok, source} =
@@ -59,8 +65,6 @@ defmodule Langu.Content.ContentWorker do
         type: "ai",
         title: "Generating..."
       })
-
-    step = %{n: 1}
 
     opts = [
       topic: params["topic"],
@@ -72,15 +76,14 @@ defmodule Langu.Content.ContentWorker do
       voice1: params["voice1"],
       voice2: params["voice2"],
       source_id: source.id,
-      progress_fn: fn msg ->
-        step = %{step | n: min(step.n + 1, total - 1)}
-        Progress.update(user.id, task_id, msg, step.n, total)
+      progress_fn: fn msg, step ->
+        Progress.update(user.id, task_id, msg, step, total)
       end
     ]
 
     case AIGenerator.generate(opts) do
       {:ok, info} ->
-        Progress.update(user.id, task_id, "Saving content...", total - 1, total)
+        Progress.update(user.id, task_id, "Saving to library...", 6, total)
 
         Content.update_source(source, %{
           title: info.title,

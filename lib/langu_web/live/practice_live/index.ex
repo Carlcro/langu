@@ -83,7 +83,7 @@ defmodule LanguWeb.PracticeLive.Index do
 
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope} max_width="max-w-xl">
+    <Layouts.app flash={@flash} current_scope={@current_scope} bg_tasks={@bg_tasks} max_width="max-w-xl">
       <div class="space-y-8">
         <%!-- Header --%>
         <div class="flex items-end justify-between">

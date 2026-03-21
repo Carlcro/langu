@@ -31,15 +31,23 @@ defmodule Langu.Content.AIGenerator do
       voice1 = opts[:voice1] || "nova"
       voice2 = opts[:voice2] || "echo"
       source_id = opts[:source_id]
-      progress = opts[:progress_fn] || fn _ -> :ok end
+      progress = opts[:progress_fn] || fn _msg, _step -> :ok end
 
-      progress.("Writing script with AI...")
+      progress.("Writing script...", 1)
 
       with {:ok, %{title: title, lines: lines}} <-
              generate_script(topic, level, language, grammar_focus, content_type, api_key),
-           _ = progress.("Generating audio (#{length(lines)} lines)..."),
+           _ = progress.("Generating audio (#{length(lines)} lines)...", 2),
            {:ok, audio_path, audio_url, segments} <-
-             generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key, progress) do
+             generate_and_align_dialogue(
+               lines,
+               voice1,
+               voice2,
+               source_id,
+               api_key,
+               progress,
+               lang_code
+             ) do
         script = Enum.map_join(lines, " ", & &1["text"])
 
         {:ok,
@@ -149,15 +157,14 @@ defmodule Langu.Content.AIGenerator do
     end
   end
 
-  # --- Dialogue Audio Generation + Per-Line Whisper Alignment ---
+  # --- Dialogue Audio Generation + Global Whisper Alignment ---
 
-  defp generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key, progress) do
+  defp generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key, progress, lang_code) do
     tmp_dir = System.tmp_dir!()
     run_id = System.unique_integer([:positive])
-    silence_s = @silence_ms / 1000
 
-    # Step 1: Generate TTS + transcribe each line in parallel
-    line_results =
+    # Step 1: Generate TTS for each line in parallel
+    line_files =
       lines
       |> Enum.with_index()
       |> Task.async_stream(
@@ -165,49 +172,20 @@ defmodule Langu.Content.AIGenerator do
           voice = if line["speaker"] == "speaker_1", do: voice1, else: voice2
           path = Path.join(tmp_dir, "langu_line_#{run_id}_#{index}.mp3")
           :ok = generate_tts_line(line["text"], voice, path, api_key)
-
-          # Transcribe this individual line for word-level timestamps
-          {:ok, whisper_segments} = Whisper.transcribe(path)
-
-          # Get audio duration via ffprobe
-          duration = get_audio_duration(path)
-
-          # Align script words with Whisper output for this line
-          aligned = align_script_with_timestamps(line["text"], whisper_segments)
-
-          {index, path, aligned, duration}
+          {index, path}
         end,
         max_concurrency: 5,
         timeout: 180_000
       )
       |> Enum.map(fn {:ok, result} -> result end)
-      |> Enum.sort_by(fn {index, _, _, _} -> index end)
+      |> Enum.sort_by(fn {index, _} -> index end)
+      |> Enum.map(fn {_, path} -> path end)
 
-    # Step 2: Calculate cumulative offsets and merge all segments
-    {all_segments, _} =
-      Enum.reduce(line_results, {[], 0.0}, fn {_index, _path, segments, duration}, {acc, offset} ->
-        # Offset each segment's timestamps by the cumulative position
-        offset_segments =
-          Enum.map(segments, fn seg ->
-            %{seg | start_time: seg.start_time + offset, end_time: seg.end_time + offset}
-          end)
+    progress.("Stitching audio...", 3)
 
-        # Re-number positions
-        numbered =
-          Enum.with_index(offset_segments, length(acc))
-          |> Enum.map(fn {seg, pos} -> %{seg | position: pos} end)
-
-        # Next line starts after this line's duration + silence gap
-        {acc ++ numbered, offset + duration + silence_s}
-      end)
-
-    progress.("Stitching audio and aligning words...")
-
-    # Step 3: Generate silence file and stitch audio
-    line_files = Enum.map(line_results, fn {_, path, _, _} -> path end)
+    # Step 2: Generate silence file and stitch all TTS lines
     silence_path = Path.join(tmp_dir, "langu_silence_#{run_id}.mp3")
     generate_silence(@silence_ms, silence_path)
-
     files_with_silence = Enum.intersperse(line_files, silence_path)
 
     dest = Podcast.audio_dest_path(source_id, "mp3")
@@ -215,31 +193,34 @@ defmodule Langu.Content.AIGenerator do
 
     case stitch_audio(files_with_silence, dest) do
       :ok ->
-        Enum.each(line_files, &File.rm/1)
-        File.rm(silence_path)
-        audio_url = Podcast.audio_url_path(source_id, "mp3")
-        {:ok, dest, audio_url, all_segments}
+        progress.("Aligning word timestamps...", 4)
+
+        # Step 3: Whisper the FINAL stitched audio for perfectly accurate global timestamps
+        # This eliminates cumulative offset drift from per-line transcription
+        whisper_opts = if lang_code, do: [language: lang_code], else: []
+
+        case Whisper.transcribe(dest, whisper_opts) do
+          {:ok, whisper_segments} ->
+            # Step 4: Align original script words with Whisper output
+            full_script = Enum.map_join(lines, " ", & &1["text"])
+            segments = align_script_with_timestamps(full_script, whisper_segments)
+
+            Enum.each(line_files, &File.rm/1)
+            File.rm(silence_path)
+
+            audio_url = Podcast.audio_url_path(source_id, "mp3")
+            {:ok, dest, audio_url, segments}
+
+          {:error, reason} ->
+            Enum.each(line_files, &File.rm/1)
+            File.rm(silence_path)
+            {:error, "Whisper transcription failed: #{inspect(reason)}"}
+        end
 
       {:error, reason} ->
         Enum.each(line_files, &File.rm/1)
         File.rm(silence_path)
         {:error, reason}
-    end
-  end
-
-  defp get_audio_duration(path) do
-    case System.cmd("ffprobe", [
-           "-v", "error",
-           "-show_entries", "format=duration",
-           "-of", "default=noprint_wrappers=1:nokey=1",
-           path
-         ], stderr_to_stdout: true) do
-      {output, 0} ->
-        output |> String.trim() |> String.to_float()
-
-      _ ->
-        # Fallback: estimate 3 seconds
-        3.0
     end
   end
 
@@ -272,30 +253,45 @@ defmodule Langu.Content.AIGenerator do
   defp generate_silence(duration_ms, output_path) do
     duration_s = duration_ms / 1000
 
-    System.cmd("ffmpeg", [
-      "-y",
-      "-f", "lavfi",
-      "-i", "anullsrc=r=24000:cl=mono",
-      "-t", "#{duration_s}",
-      "-q:a", "9",
-      output_path
-    ], stderr_to_stdout: true)
+    System.cmd(
+      "ffmpeg",
+      [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "anullsrc=r=24000:cl=mono",
+        "-t",
+        "#{duration_s}",
+        "-q:a",
+        "9",
+        output_path
+      ], stderr_to_stdout: true)
   end
 
   defp stitch_audio(files, output_path) do
     # Create ffmpeg concat file
     concat_content = Enum.map_join(files, "\n", &"file '#{&1}'")
-    concat_file = Path.join(System.tmp_dir!(), "langu_concat_#{System.unique_integer([:positive])}.txt")
+
+    concat_file =
+      Path.join(System.tmp_dir!(), "langu_concat_#{System.unique_integer([:positive])}.txt")
+
     File.write!(concat_file, concat_content)
 
-    case System.cmd("ffmpeg", [
-           "-y",
-           "-f", "concat",
-           "-safe", "0",
-           "-i", concat_file,
-           "-c", "copy",
-           output_path
-         ], stderr_to_stdout: true) do
+    case System.cmd(
+           "ffmpeg",
+           [
+             "-y",
+             "-f",
+             "concat",
+             "-safe",
+             "0",
+             "-i",
+             concat_file,
+             "-c",
+             "copy",
+             output_path
+           ], stderr_to_stdout: true) do
       {_, 0} ->
         File.rm(concat_file)
         :ok
@@ -428,7 +424,13 @@ defmodule Langu.Content.AIGenerator do
 
           cond do
             norm_script == norm_whisper ->
-              segment = %{text: script_word, start_time: whisper_seg.start_time, end_time: whisper_seg.end_time, position: length(acc)}
+              segment = %{
+                text: script_word,
+                start_time: whisper_seg.start_time,
+                end_time: whisper_seg.end_time,
+                position: length(acc)
+              }
+
               {acc ++ [segment], whisper_idx + 1}
 
             String.contains?(norm_script, "'") ->
@@ -439,32 +441,70 @@ defmodule Langu.Content.AIGenerator do
                 next_seg = Enum.at(whisper_segments, whisper_idx + 1)
 
                 if next_seg && Enum.at(parts, 1) == next_norm do
-                  segment = %{text: script_word, start_time: whisper_seg.start_time, end_time: next_seg.end_time, position: length(acc)}
+                  segment = %{
+                    text: script_word,
+                    start_time: whisper_seg.start_time,
+                    end_time: next_seg.end_time,
+                    position: length(acc)
+                  }
+
                   {acc ++ [segment], whisper_idx + 2}
                 else
-                  segment = %{text: script_word, start_time: whisper_seg.start_time, end_time: whisper_seg.end_time, position: length(acc)}
+                  segment = %{
+                    text: script_word,
+                    start_time: whisper_seg.start_time,
+                    end_time: whisper_seg.end_time,
+                    position: length(acc)
+                  }
+
                   {acc ++ [segment], whisper_idx + 1}
                 end
               else
-                segment = %{text: script_word, start_time: whisper_seg.start_time, end_time: whisper_seg.end_time, position: length(acc)}
+                segment = %{
+                  text: script_word,
+                  start_time: whisper_seg.start_time,
+                  end_time: whisper_seg.end_time,
+                  position: length(acc)
+                }
+
                 {acc ++ [segment], whisper_idx + 1}
               end
 
             String.match?(norm_script, ~r/^\s*$/) ->
               if acc != [] do
                 prev = List.last(acc)
-                segment = %{text: script_word, start_time: prev.end_time, end_time: prev.end_time, position: length(acc)}
+
+                segment = %{
+                  text: script_word,
+                  start_time: prev.end_time,
+                  end_time: prev.end_time,
+                  position: length(acc)
+                }
+
                 {acc ++ [segment], whisper_idx}
               else
                 {acc, whisper_idx}
               end
 
-            String.starts_with?(norm_script, norm_whisper) or String.starts_with?(norm_whisper, norm_script) ->
-              segment = %{text: script_word, start_time: whisper_seg.start_time, end_time: whisper_seg.end_time, position: length(acc)}
+            String.starts_with?(norm_script, norm_whisper) or
+                String.starts_with?(norm_whisper, norm_script) ->
+              segment = %{
+                text: script_word,
+                start_time: whisper_seg.start_time,
+                end_time: whisper_seg.end_time,
+                position: length(acc)
+              }
+
               {acc ++ [segment], whisper_idx + 1}
 
             true ->
-              segment = %{text: script_word, start_time: whisper_seg.start_time, end_time: whisper_seg.end_time, position: length(acc)}
+              segment = %{
+                text: script_word,
+                start_time: whisper_seg.start_time,
+                end_time: whisper_seg.end_time,
+                position: length(acc)
+              }
+
               {acc ++ [segment], whisper_idx + 1}
           end
         end

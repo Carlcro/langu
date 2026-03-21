@@ -34,6 +34,7 @@ defmodule LanguWeb.Layouts do
     doc: "the current [scope](https://hexdocs.pm/phoenix/scopes.html)"
 
   attr :max_width, :string, default: "max-w-2xl", doc: "max width class for the main container"
+  attr :bg_tasks, :map, default: %{}, doc: "background tasks for progress notifications"
 
   slot :inner_block, required: true
 
@@ -46,7 +47,7 @@ defmodule LanguWeb.Layouts do
     </main>
 
     <.flash_group flash={@flash} />
-    <.progress_toasts :if={assigns[:bg_tasks]} tasks={assigns[:bg_tasks] || %{}} />
+    <.progress_toasts :if={@bg_tasks != %{}} tasks={@bg_tasks} />
     """
   end
 

@@ -12,13 +12,6 @@ defmodule LanguWeb.AILive.Create do
     {"News", "news", "hero-newspaper-solid", "Breaking story"},
     {"Monologue", "monologue", "hero-user-solid", "One voice explains"}
   ]
-  @languages [
-    {"French", "fr"},
-    {"Spanish", "es"},
-    {"German", "de"},
-    {"Italian", "it"},
-    {"Portuguese", "pt"}
-  ]
 
   @code_to_name %{"fr" => "French", "es" => "Spanish", "de" => "German", "en" => "English", "it" => "Italian", "pt" => "Portuguese"}
 
@@ -39,15 +32,17 @@ defmodule LanguWeb.AILive.Create do
            "grammar_focus" => "",
          }),
        levels: @levels,
-       content_types: @content_types,
-       languages: @languages
+       content_types: @content_types
      )}
   end
 
   def handle_event("validate", params, socket) do
-    # Auto-sync lang_code from language selection
-    lang_codes = %{"French" => "fr", "Spanish" => "es", "German" => "de", "Italian" => "it", "Portuguese" => "pt"}
-    params = Map.put(params, "lang_code", Map.get(lang_codes, params["language"], "fr"))
+    # Preserve language from user's learning language setting
+    params =
+      params
+      |> Map.put("language", socket.assigns.form[:language].value)
+      |> Map.put("lang_code", socket.assigns.form[:lang_code].value)
+
     {:noreply, assign(socket, form: to_form(params))}
   end
 
@@ -55,15 +50,14 @@ defmodule LanguWeb.AILive.Create do
     user = socket.assigns.current_scope.user
     _task_id = ContentWorker.generate_ai(user, params)
 
-    {:noreply,
-     socket
-     |> put_flash(:info, "Content generation started! You can continue browsing.")
-     |> push_navigate(to: ~p"/library")}
+    # Navigate to library — the progress toast (bottom-right) shows live status
+    # with spinner, progress bar, and "Open in Player" link when ready
+    {:noreply, push_navigate(socket, to: ~p"/library")}
   end
 
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope} max_width="max-w-2xl">
+    <Layouts.app flash={@flash} current_scope={@current_scope} bg_tasks={@bg_tasks} max_width="max-w-2xl">
       <div class="space-y-8">
         <%!-- Header --%>
         <div>
@@ -105,43 +99,28 @@ defmodule LanguWeb.AILive.Create do
             />
           </div>
 
-          <%!-- Level + Language row --%>
-          <div class="grid sm:grid-cols-2 gap-6">
-            <%!-- Level --%>
-            <div class="space-y-2.5">
-              <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Level</label>
-              <div class="flex gap-1.5">
-                <label
-                  :for={level <- @levels}
-                  class={[
-                    "radio-pill flex-1 text-center py-2 rounded-lg text-sm font-medium cursor-pointer border border-base-300 text-base-content/40 hover:border-base-content/20",
-                    level_pill_class(level)
-                  ]}
-                >
-                  <input type="radio" name="level" value={level} checked={@form[:level].value == level} class="hidden" />
-                  {level}
-                </label>
-              </div>
-              <div class="text-xs text-base-content/30">
-                <span :for={level <- @levels} data-hint-level={level} class="hidden">{level_description(level)}</span>
-              </div>
+          <%!-- Level --%>
+          <div class="space-y-2.5">
+            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Level</label>
+            <div class="flex gap-1.5">
+              <label
+                :for={level <- @levels}
+                class={[
+                  "radio-pill flex-1 text-center py-2 rounded-lg text-sm font-medium cursor-pointer border border-base-300 text-base-content/40 hover:border-base-content/20",
+                  level_pill_class(level)
+                ]}
+              >
+                <input type="radio" name="level" value={level} checked={@form[:level].value == level} class="hidden" />
+                {level}
+              </label>
             </div>
-
-            <%!-- Language --%>
-            <div class="space-y-2.5">
-              <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Language</label>
-              <div class="flex gap-1.5">
-                <label
-                  :for={{lang, code} <- @languages}
-                  class="radio-pill radio-pill-primary flex-1 text-center py-2 rounded-lg text-sm font-medium cursor-pointer border border-base-300 text-base-content/40 hover:border-base-content/20"
-                >
-                  <input type="radio" name="language" value={lang} checked={@form[:language].value == lang} class="hidden" />
-                  {code}
-                </label>
-              </div>
-              <input type="hidden" name="lang_code" value={@form[:lang_code].value} />
+            <div class="text-xs text-base-content/30">
+              <span :for={level <- @levels} data-hint-level={level} class="hidden">{level_description(level)}</span>
             </div>
           </div>
+
+          <input type="hidden" name="language" value={@form[:language].value} />
+          <input type="hidden" name="lang_code" value={@form[:lang_code].value} />
 
 
           <%!-- Grammar Focus --%>

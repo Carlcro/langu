@@ -2,6 +2,7 @@ defmodule LanguWeb.ProgressHook do
   @moduledoc """
   LiveView on_mount hook that subscribes to content progress PubSub
   and manages the tasks assign for ProgressNotifications component.
+  Restores active tasks from ETS on mount so they survive page refreshes.
   """
 
   import Phoenix.LiveView
@@ -10,22 +11,30 @@ defmodule LanguWeb.ProgressHook do
   alias Langu.Content.Progress
 
   def on_mount(:default, _params, _session, socket) do
-    socket = assign(socket, :bg_tasks, %{})
-
     if connected?(socket) do
       case socket.assigns do
         %{current_scope: %{user: %{id: user_id}}} ->
           Progress.subscribe(user_id)
 
-        _ ->
-          :ok
-      end
-    end
+          # Restore active tasks from ETS (survives page refresh)
+          active_tasks = Progress.get_active_tasks(user_id)
 
-    {:cont,
-     socket
-     |> attach_hook(:progress_handler, :handle_info, &handle_progress/2)
-     |> attach_hook(:progress_events, :handle_event, &handle_event/3)}
+          {:cont,
+           socket
+           |> assign(:bg_tasks, active_tasks)
+           |> attach_hook(:progress_handler, :handle_info, &handle_progress/2)
+           |> attach_hook(:progress_events, :handle_event, &handle_event/3)}
+
+        _ ->
+          {:cont,
+           socket
+           |> assign(:bg_tasks, %{})
+           |> attach_hook(:progress_handler, :handle_info, &handle_progress/2)
+           |> attach_hook(:progress_events, :handle_event, &handle_event/3)}
+      end
+    else
+      {:cont, assign(socket, :bg_tasks, %{})}
+    end
   end
 
   defp handle_progress({:progress, task_id, step, current, total}, socket) do
@@ -78,11 +87,27 @@ defmodule LanguWeb.ProgressHook do
   end
 
   defp handle_event("dismiss_task", %{"task-id" => task_id}, socket) do
-    tasks = Map.delete(socket.assigns.bg_tasks, task_id)
-    {:halt, assign(socket, bg_tasks: tasks)}
+    {:halt, dismiss(socket, task_id)}
+  end
+
+  defp handle_event("open_completed_task", %{"task-id" => task_id, "source-id" => source_id}, socket) do
+    socket = dismiss(socket, task_id)
+    {:halt, Phoenix.LiveView.push_navigate(socket, to: "/player/#{source_id}")}
   end
 
   defp handle_event(_event, _params, socket) do
     {:cont, socket}
+  end
+
+  defp dismiss(socket, task_id) do
+    case socket.assigns do
+      %{current_scope: %{user: %{id: user_id}}} ->
+        Progress.dismiss_task(user_id, task_id)
+
+      _ ->
+        :ok
+    end
+
+    assign(socket, bg_tasks: Map.delete(socket.assigns.bg_tasks, task_id))
   end
 end

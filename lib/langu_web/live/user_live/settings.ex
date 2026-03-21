@@ -8,7 +8,7 @@ defmodule LanguWeb.UserLive.Settings do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope}>
+    <Layouts.app flash={@flash} current_scope={@current_scope} bg_tasks={@bg_tasks}>
       <div class="mx-auto max-w-md">
         <div class="text-center mb-8">
           <h1 class="font-display text-3xl font-bold tracking-tight">Settings</h1>

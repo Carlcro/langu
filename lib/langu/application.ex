@@ -15,6 +15,7 @@ defmodule Langu.Application do
       {DNSCluster, query: Application.get_env(:langu, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Langu.PubSub},
       {Task.Supervisor, name: Langu.TaskSupervisor},
+      Langu.Content.ProgressStore,
       # Start to serve requests, typically the last entry
       LanguWeb.Endpoint
     ]

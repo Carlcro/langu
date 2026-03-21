@@ -276,7 +276,7 @@ defmodule LanguWeb.PlayerLive.Show do
 
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} current_scope={@current_scope} max_width="max-w-7xl">
+    <Layouts.app flash={@flash} current_scope={@current_scope} bg_tasks={@bg_tasks} max_width="max-w-7xl">
       <div
         id="player-page"
         data-view-mode={@view_mode}
