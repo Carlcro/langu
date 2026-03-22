@@ -70,10 +70,7 @@ defmodule LanguWeb.PlayerLive.Index do
         case Content.get_source_by_url(url) do
           nil ->
             ContentWorker.process_youtube(user, url)
-            {:noreply,
-             socket
-             |> assign(show_add_form: false)
-             |> put_flash(:info, "Processing YouTube video in the background...")}
+            {:noreply, assign(socket, show_add_form: false)}
 
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}
@@ -83,10 +80,7 @@ defmodule LanguWeb.PlayerLive.Index do
         case Content.get_source_by_url(url) do
           nil ->
             ContentWorker.process_podcast(user, url)
-            {:noreply,
-             socket
-             |> assign(show_add_form: false)
-             |> put_flash(:info, "Processing podcast in the background...")}
+            {:noreply, assign(socket, show_add_form: false)}
 
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}

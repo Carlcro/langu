@@ -98,10 +98,6 @@ defmodule LanguWeb.PlayerLive.Show do
     {:noreply, socket |> assign(speed: speed) |> push_event("set_speed", %{speed: speed})}
   end
 
-  def handle_event("set_highlight_mode", %{"mode" => mode}, socket) do
-    {:noreply, assign(socket, highlight_mode: mode)}
-  end
-
   def handle_event("toggle_view_mode", _params, socket) do
     new_mode = if socket.assigns.view_mode == "split", do: "focus", else: "split"
     {:noreply, assign(socket, view_mode: new_mode)}
@@ -344,18 +340,6 @@ defmodule LanguWeb.PlayerLive.Show do
                 </button>
               </div>
             </div>
-            <div class="hidden sm:flex items-center gap-1.5">
-              <div class="join">
-                <button
-                  :for={mode <- ~w(word line off)}
-                  class={["join-item btn btn-xs", @highlight_mode == mode && "btn-primary" || "btn-ghost"]}
-                  phx-click="set_highlight_mode"
-                  phx-value-mode={mode}
-                >
-                  {String.capitalize(mode)}
-                </button>
-              </div>
-            </div>
             <button class="btn btn-sm btn-ghost gap-1.5" phx-click="toggle_view_mode">
               <%= if @view_mode == "split" do %>
                 <.icon name="hero-arrows-pointing-out" class="size-4" />
@@ -396,7 +380,7 @@ defmodule LanguWeb.PlayerLive.Show do
                 </div>
               <% end %>
 
-              <%!-- Mobile controls (below video, visible only on small screens) --%>
+              <%!-- Mobile speed controls (below video, visible only on small screens) --%>
               <div :if={@view_mode == "split"} class="flex flex-wrap items-center gap-2 sm:hidden">
                 <div class="join">
                   <button
@@ -406,16 +390,6 @@ defmodule LanguWeb.PlayerLive.Show do
                     phx-value-speed={Float.to_string(s)}
                   >
                     {s}x
-                  </button>
-                </div>
-                <div class="join">
-                  <button
-                    :for={mode <- ~w(word line off)}
-                    class={["join-item btn btn-xs", @highlight_mode == mode && "btn-primary" || "btn-ghost"]}
-                    phx-click="set_highlight_mode"
-                    phx-value-mode={mode}
-                  >
-                    {String.capitalize(mode)}
                   </button>
                 </div>
               </div>
@@ -482,10 +456,10 @@ defmodule LanguWeb.PlayerLive.Show do
 
           </div>
 
-          <%!-- Mobile playback controls (small screens) --%>
+          <%!-- Playback controls --%>
           <div
             class={[
-              "sm:hidden flex items-center gap-1 bg-base-200/90 backdrop-blur-sm rounded-full shadow-lg border border-base-300/50 p-1",
+              "flex items-center gap-1 bg-base-200/90 backdrop-blur-sm rounded-full shadow-lg border border-base-300/50 p-1",
               @view_mode == "focus" && "fixed bottom-6 left-1/2 -translate-x-1/2 z-20",
               @view_mode == "split" && "fixed bottom-4 right-4 z-20"
             ]}
