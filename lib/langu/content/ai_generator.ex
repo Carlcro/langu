@@ -1,8 +1,8 @@
 defmodule Langu.Content.AIGenerator do
   @moduledoc """
-  Generates language learning content using OpenAI:
+  Generates language learning content using OpenAI + ElevenLabs:
   1. GPT-4o-mini generates a dialogue script with two speakers
-  2. OpenAI TTS converts each line to audio (parallel, different voices)
+  2. ElevenLabs TTS converts each line to audio (parallel, different voices, level-based speed)
   3. ffmpeg stitches lines with silence gaps into one file
   4. Whisper transcribes the final audio for word-level timestamps
   """
@@ -10,57 +10,90 @@ defmodule Langu.Content.AIGenerator do
   alias Langu.Content.{Podcast, Whisper}
 
   @api_url "https://api.openai.com/v1/chat/completions"
-  @tts_url "https://api.openai.com/v1/audio/speech"
+  @elevenlabs_tts_url "https://api.elevenlabs.io/v1/text-to-speech"
+  @elevenlabs_model "eleven_multilingual_v2"
   @silence_ms 500
+
+  # ElevenLabs voice IDs — clear, natural voices that work well across languages
+  @voices %{
+    "alice" => "Xb7hH8MSUJpSbSDYk0k2",   # Female, British, clear educator
+    "lily" => "pFZP5JQG7iQjIQuC4Bku",     # Female, British, velvety
+    "sarah" => "EXAVITQu4vr4xnSDxMaL",    # Female, American, reassuring
+    "jessica" => "cgSgspJ2msm6clMCkdW9",  # Female, American, warm
+    "george" => "JBFqnCBsd6RMkjVDRZzb",   # Male, British, storyteller
+    "daniel" => "onwK4e9ZLuTAKqWW03F9",   # Male, British, steady broadcaster
+    "eric" => "cjVigY5qzO86Huf0OWal",     # Male, American, smooth
+    "charlie" => "IKne3meq5aSn9XLyUdCD",  # Male, Australian, conversational
+    "brian" => "nPczCjzI2devNBz1zQrb",     # Male, American, deep narrator
+    "roger" => "CwhRBWXzGAHq8TQ4Fs17"     # Male, American, laid-back
+  }
+
+  # Speed mapping by CEFR level — slower for beginners, natural for advanced
+  @level_speed %{
+    "A1" => 0.75,
+    "A2" => 0.8,
+    "B1" => 0.9,
+    "B2" => 1.0,
+    "C1" => 1.1,
+    "C2" => 1.2
+  }
 
   @doc """
   Generates a complete content piece with two-voice dialogue.
   """
   def generate(opts) do
-    api_key = System.get_env("OPENAI_API_KEY")
+    openai_key = System.get_env("OPENAI_API_KEY")
+    elevenlabs_key = System.get_env("ELEVENLABS_API_KEY")
 
-    if is_nil(api_key) or api_key == "" do
-      {:error, "OPENAI_API_KEY not set"}
-    else
-      topic = opts[:topic] || "daily life"
-      level = opts[:level] || "A2"
-      content_type = opts[:content_type] || "dialogue"
-      language = opts[:language] || "French"
-      lang_code = opts[:lang_code] || "fr"
-      grammar_focus = opts[:grammar_focus]
-      voice1 = opts[:voice1] || "nova"
-      voice2 = opts[:voice2] || "echo"
-      source_id = opts[:source_id]
-      progress = opts[:progress_fn] || fn _msg, _step -> :ok end
+    cond do
+      is_nil(openai_key) or openai_key == "" ->
+        {:error, "OPENAI_API_KEY not set"}
 
-      progress.("Writing script...", 1)
+      is_nil(elevenlabs_key) or elevenlabs_key == "" ->
+        {:error, "ELEVENLABS_API_KEY not set"}
 
-      with {:ok, %{title: title, lines: lines}} <-
-             generate_script(topic, level, language, grammar_focus, content_type, api_key),
-           _ = progress.("Generating audio (#{length(lines)} lines)...", 2),
-           {:ok, audio_path, audio_url, segments} <-
-             generate_and_align_dialogue(
-               lines,
-               voice1,
-               voice2,
-               source_id,
-               api_key,
-               progress,
-               lang_code
-             ) do
-        script = Enum.map_join(lines, " ", & &1["text"])
+      true ->
+        topic = opts[:topic] || "daily life"
+        level = opts[:level] || "A2"
+        content_type = opts[:content_type] || "dialogue"
+        language = opts[:language] || "French"
+        lang_code = opts[:lang_code] || "fr"
+        grammar_focus = opts[:grammar_focus]
+        voice1 = opts[:voice1] || "alice"
+        voice2 = opts[:voice2] || "george"
+        source_id = opts[:source_id]
+        progress = opts[:progress_fn] || fn _msg, _step -> :ok end
+        speed = Map.get(@level_speed, level, 1.0)
 
-        {:ok,
-         %{
-           title: title,
-           script: script,
-           audio_path: audio_path,
-           audio_url: audio_url,
-           segments: segments,
-           level: level,
-           language: lang_code
-         }}
-      end
+        progress.("Writing script...", 1)
+
+        with {:ok, %{title: title, lines: lines}} <-
+               generate_script(topic, level, language, grammar_focus, content_type, openai_key),
+             _ = progress.("Generating audio (#{length(lines)} lines)...", 2),
+             {:ok, audio_path, audio_url, segments} <-
+               generate_and_align_dialogue(
+                 lines,
+                 voice1,
+                 voice2,
+                 source_id,
+                 elevenlabs_key,
+                 progress,
+                 lang_code,
+                 speed
+               ) do
+          script = Enum.map_join(lines, " ", & &1["text"])
+
+          {:ok,
+           %{
+             title: title,
+             script: script,
+             audio_path: audio_path,
+             audio_url: audio_url,
+             segments: segments,
+             level: level,
+             language: lang_code
+           }}
+        end
     end
   end
 
@@ -159,9 +192,12 @@ defmodule Langu.Content.AIGenerator do
 
   # --- Dialogue Audio Generation + Global Whisper Alignment ---
 
-  defp generate_and_align_dialogue(lines, voice1, voice2, source_id, api_key, progress, lang_code) do
+  defp generate_and_align_dialogue(lines, voice1, voice2, source_id, elevenlabs_key, progress, lang_code, speed) do
     tmp_dir = System.tmp_dir!()
     run_id = System.unique_integer([:positive])
+
+    voice1_id = Map.get(@voices, voice1, voice1)
+    voice2_id = Map.get(@voices, voice2, voice2)
 
     # Step 1: Generate TTS for each line in parallel
     line_files =
@@ -169,12 +205,12 @@ defmodule Langu.Content.AIGenerator do
       |> Enum.with_index()
       |> Task.async_stream(
         fn {line, index} ->
-          voice = if line["speaker"] == "speaker_1", do: voice1, else: voice2
+          voice_id = if line["speaker"] == "speaker_1", do: voice1_id, else: voice2_id
           path = Path.join(tmp_dir, "langu_line_#{run_id}_#{index}.mp3")
-          :ok = generate_tts_line(line["text"], voice, path, api_key)
+          :ok = generate_tts_line(line["text"], voice_id, path, elevenlabs_key, speed)
           {index, path}
         end,
-        max_concurrency: 5,
+        max_concurrency: 2,
         timeout: 180_000
       )
       |> Enum.map(fn {:ok, result} -> result end)
@@ -224,29 +260,39 @@ defmodule Langu.Content.AIGenerator do
     end
   end
 
-  defp generate_tts_line(text, voice, output_path, api_key) do
+  defp generate_tts_line(text, voice_id, output_path, elevenlabs_key, speed, retries \\ 3) do
+    url = "#{@elevenlabs_tts_url}/#{voice_id}?output_format=mp3_44100_128"
+
     body = %{
-      "model" => "tts-1",
-      "input" => text,
-      "voice" => voice,
-      "response_format" => "mp3",
-      "speed" => 1.0
+      "text" => text,
+      "model_id" => @elevenlabs_model,
+      "voice_settings" => %{
+        "stability" => 0.5,
+        "similarity_boost" => 0.75,
+        "style" => 0.0,
+        "speed" => speed
+      }
     }
 
-    case Req.post(@tts_url,
+    case Req.post(url,
            json: body,
-           headers: [{"authorization", "Bearer #{api_key}"}],
+           headers: [{"xi-api-key", elevenlabs_key}],
            receive_timeout: 60_000
          ) do
       {:ok, %{status: 200, body: body_data}} ->
         File.write!(output_path, body_data)
         :ok
 
-      {:ok, %{status: status}} ->
-        {:error, "TTS failed (#{status})"}
+      {:ok, %{status: 429}} when retries > 0 ->
+        Process.sleep(2_000)
+        generate_tts_line(text, voice_id, output_path, elevenlabs_key, speed, retries - 1)
+
+      {:ok, %{status: status, body: resp}} ->
+        detail = if is_map(resp), do: inspect(resp), else: ""
+        {:error, "ElevenLabs TTS failed (#{status}): #{detail}"}
 
       {:error, reason} ->
-        {:error, "TTS request failed: #{inspect(reason)}"}
+        {:error, "ElevenLabs TTS request failed: #{inspect(reason)}"}
     end
   end
 
@@ -260,7 +306,7 @@ defmodule Langu.Content.AIGenerator do
         "-f",
         "lavfi",
         "-i",
-        "anullsrc=r=24000:cl=mono",
+        "anullsrc=r=44100:cl=mono",
         "-t",
         "#{duration_s}",
         "-q:a",
@@ -288,8 +334,12 @@ defmodule Langu.Content.AIGenerator do
              "0",
              "-i",
              concat_file,
-             "-c",
-             "copy",
+             "-ar",
+             "44100",
+             "-ac",
+             "1",
+             "-b:a",
+             "128k",
              output_path
            ], stderr_to_stdout: true) do
       {_, 0} ->
