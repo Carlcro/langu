@@ -21,13 +21,22 @@ defmodule LanguWeb.UserLive.Settings do
             <h2 class="font-display text-lg font-semibold mb-4">Learning language</h2>
             <div class="grid grid-cols-2 gap-2">
               <button
-                :for={{code, name, flag} <- [{"fr", "French", "🇫🇷"}, {"es", "Spanish", "🇪🇸"}, {"de", "German", "🇩🇪"}, {"en", "English", "🇬🇧"}]}
+                :for={{code, name} <- [{"fr", "French"}, {"es", "Spanish"}, {"de", "German"}, {"en", "English"}]}
                 phx-click="set_language"
                 phx-value-language={code}
                 class={"flex items-center gap-2.5 w-full px-4 py-3 text-sm rounded-xl border transition-colors cursor-pointer #{if @current_scope.learning_language == code, do: "border-primary bg-primary/5 text-primary font-medium", else: "border-base-300 text-base-content/50 hover:border-base-content/20"}"}
               >
-                <span class="text-lg">{flag}</span> {name}
+                <.flag code={code} class="size-5 rounded-sm" /> {name}
               </button>
+            </div>
+          </div>
+
+          <%!-- Theme section --%>
+          <div class="rounded-2xl border border-base-300/60 bg-base-100 p-6 shadow-sm">
+            <h2 class="font-display text-lg font-semibold mb-4">Appearance</h2>
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-base-content/60">Theme</span>
+              <Layouts.theme_toggle />
             </div>
           </div>
 

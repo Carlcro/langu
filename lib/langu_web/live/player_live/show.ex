@@ -295,7 +295,6 @@ defmodule LanguWeb.PlayerLive.Show do
           @view_mode == "split" && "mb-4",
           @view_mode == "focus" && "px-6 py-3 shrink-0 border-b border-base-300/50 bg-base-200/50"
         ]}>
-          <%!-- Back button (split only) --%>
           <.link
             :if={@view_mode == "split"}
             navigate={~p"/library"}
@@ -304,7 +303,6 @@ defmodule LanguWeb.PlayerLive.Show do
             <.icon name="hero-arrow-left" class="size-4" />
           </.link>
 
-          <%!-- Title + meta --%>
           <div class="min-w-0 flex-1">
             <h1 class={[
               "font-display font-bold truncate",
@@ -326,7 +324,7 @@ defmodule LanguWeb.PlayerLive.Show do
             </div>
           </div>
 
-          <%!-- Controls --%>
+          <%!-- Speed + view controls in header --%>
           <div class="flex items-center gap-2 shrink-0">
             <div class="hidden sm:flex items-center gap-1.5">
               <div class="join">
@@ -355,43 +353,17 @@ defmodule LanguWeb.PlayerLive.Show do
         <%!-- CONTENT AREA --%>
         <div class={[
           @view_mode == "split" && @source.type == "youtube" && "flex flex-col lg:flex-row gap-5",
-          @view_mode == "split" && @source.type != "youtube" && "space-y-4",
+          @view_mode == "split" && @source.type != "youtube" && "",
           @view_mode == "focus" && "flex-1 flex flex-col overflow-hidden relative"
         ]}>
-          <%!-- MEDIA PLAYER --%>
-          <div id="media-wrapper" class={[
-            @view_mode == "split" && @source.type == "youtube" && "lg:w-[42%] xl:w-[38%] shrink-0",
-            @view_mode == "split" && @source.type != "youtube" && "",
-            @view_mode == "focus" && @source.type == "youtube" && "absolute top-4 right-4 w-56 lg:w-72 z-10 rounded-xl shadow-2xl overflow-hidden opacity-70 hover:opacity-100 transition-opacity duration-300",
-            @view_mode == "focus" && @source.type != "youtube" && "absolute bottom-4 left-1/2 -translate-x-1/2 z-10 w-96 max-w-[90vw]"
+          <%!-- YouTube player --%>
+          <div :if={@source.type == "youtube"} id="media-wrapper" class={[
+            @view_mode == "split" && "lg:w-[42%] xl:w-[38%] shrink-0",
+            @view_mode == "focus" && "absolute top-4 right-4 w-56 lg:w-72 z-10 rounded-xl shadow-2xl overflow-hidden opacity-70 hover:opacity-100 transition-opacity duration-300"
           ]}>
-            <div class={[@view_mode == "split" && @source.type == "youtube" && "lg:sticky lg:top-24 space-y-3"]}>
-              <%= if @source.type == "youtube" do %>
-                <div id="player-hook" phx-hook="Player" phx-update="ignore" class="aspect-video bg-base-300 rounded-xl overflow-hidden shadow-lg">
-                  <div id="yt-player"></div>
-                </div>
-              <% else %>
-                <div id="audio-player-hook" phx-hook="AudioPlayer" phx-update="ignore" class={[
-                  "rounded-xl overflow-hidden",
-                  @view_mode == "split" && "bg-base-200 border border-base-300 p-4",
-                  @view_mode == "focus" && "bg-base-200/90 backdrop-blur-sm p-3"
-                ]}>
-                  <audio controls class="w-full" src={@source.audio_url}></audio>
-                </div>
-              <% end %>
-
-              <%!-- Mobile speed controls (below video, visible only on small screens) --%>
-              <div :if={@view_mode == "split"} class="flex flex-wrap items-center gap-2 sm:hidden">
-                <div class="join">
-                  <button
-                    :for={s <- @speeds}
-                    class={["join-item btn btn-xs", @speed == s && "btn-primary" || "btn-ghost"]}
-                    phx-click="set_speed"
-                    phx-value-speed={Float.to_string(s)}
-                  >
-                    {s}x
-                  </button>
-                </div>
+            <div class={[@view_mode == "split" && "lg:sticky lg:top-24 space-y-3"]}>
+              <div id="player-hook" phx-hook="Player" phx-update="ignore" class="aspect-video bg-base-300 rounded-xl overflow-hidden shadow-lg">
+                <div id="yt-player"></div>
               </div>
             </div>
           </div>
@@ -406,7 +378,7 @@ defmodule LanguWeb.PlayerLive.Show do
               phx-hook="WordSelect"
               class={[
                 "select-none",
-                @view_mode == "split" && "rounded-xl bg-base-200/50 border border-base-300/40 p-5 sm:p-7 overflow-y-auto player-transcript-scroll",
+                @view_mode == "split" && "rounded-xl bg-base-200/50 border border-base-300/40 p-5 sm:p-7 pb-24 overflow-y-auto player-transcript-scroll",
                 @view_mode == "focus" && "flex-1 overflow-y-auto scroll-smooth"
               ]}
             >
@@ -453,11 +425,36 @@ defmodule LanguWeb.PlayerLive.Show do
                 </div>
               <% end %>
             </div>
-
           </div>
 
-          <%!-- Playback controls --%>
+          <%!-- Floating audio player (non-YouTube) --%>
           <div
+            :if={@source.type != "youtube"}
+            id="audio-player-hook"
+            phx-hook="AudioPlayer"
+            style="position:fixed;bottom:1.5rem;left:0;right:0;margin-inline:auto;z-index:20;width:min(26rem,90vw)"
+            class="floating-player bg-base-100/95 backdrop-blur-lg rounded-2xl shadow-xl border border-base-300/60 px-3 py-2.5"
+          >
+            <div class="flex items-center gap-2">
+              <button
+                phx-click="rewind"
+                onclick="this.classList.remove('rewinding');void this.offsetWidth;this.classList.add('rewinding')"
+                class="rewind-btn relative shrink-0 flex items-center justify-center size-11 rounded-full text-base-content/60 hover:text-base-content hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-150 cursor-pointer"
+                aria-label="Rewind 5 seconds"
+                title="Rewind 5 seconds"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor" class="size-6 rewind-icon">
+                  <path d="M12.5 3a9 9 0 1 0 9 9h-2a7 7 0 1 1-7-7v3.5L17 5l-4.5-3.5V3z"/>
+                  <text x="12" y="15.5" text-anchor="middle" font-size="8" font-weight="700" font-family="DM Sans, system-ui, sans-serif">5</text>
+                </svg>
+              </button>
+              <audio controls preload="metadata" class="audio-themed flex-1 min-w-0 h-11" src={@source.audio_url}></audio>
+            </div>
+          </div>
+
+          <%!-- Floating playback controls (YouTube only) --%>
+          <div
+            :if={@source.type == "youtube"}
             class={[
               "flex items-center gap-1 bg-base-200/90 backdrop-blur-sm rounded-full shadow-lg border border-base-300/50 p-1",
               @view_mode == "focus" && "fixed bottom-6 left-1/2 -translate-x-1/2 z-20",
@@ -477,11 +474,12 @@ defmodule LanguWeb.PlayerLive.Show do
               class="btn btn-primary btn-circle btn-md"
               aria-label={if @player_state == "playing", do: "Pause", else: "Play"}
             >
-              <%= if @player_state == "playing" do %>
+              <span id="icon-play" style={if @player_state == "playing", do: "display:none"}>
+                <.icon name="hero-play-solid" class="size-6 ml-0.5" />
+              </span>
+              <span id="icon-pause" style={if @player_state != "playing", do: "display:none"}>
                 <.icon name="hero-pause-solid" class="size-6" />
-              <% else %>
-                <.icon name="hero-play-solid" class="size-6" />
-              <% end %>
+              </span>
             </button>
             <button
               phx-click="rewind"

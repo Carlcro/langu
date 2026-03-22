@@ -2,9 +2,9 @@ const Player = {
   mounted() {
     this.player = null
     this.animFrame = null
-    this.timestamps = []       // [[start, end], ...]
-    this.effectiveEnd = []     // Extended end times for gapless highlighting
-    this.segElements = []      // Cached DOM elements for O(1) lookup
+    this.timestamps = []
+    this.effectiveEnd = []
+    this.segElements = []
     this.lastActiveIdx = null
     this._activeEl = null
     this.lastLineIdx = null
@@ -29,26 +29,33 @@ const Player = {
       document.head.appendChild(tag)
     }
 
-    // Called when the server sends a video ID to load
     this.handleEvent("load_video", ({ video_id }) => {
       this.initPlayer(video_id)
     })
 
-    // Called when user clicks a timestamp to seek
     this.handleEvent("seek", ({ time }) => {
       if (this.player && this.player.seekTo) {
         this.player.seekTo(time, true)
       }
     })
 
-    // Playback speed control from server
     this.handleEvent("set_speed", ({ speed }) => {
       if (this.player && this.player.setPlaybackRate) {
         this.player.setPlaybackRate(speed)
       }
     })
 
-    // Mobile controls: toggle playback
+    // Sync play/pause icons with YouTube player state
+    this.syncIcons = () => {
+      const iconPlay = document.getElementById("icon-play")
+      const iconPause = document.getElementById("icon-pause")
+      if (!iconPlay || !iconPause || !this.player || !this.player.getPlayerState) return
+      const playing = this.player.getPlayerState() === 1
+      iconPlay.style.display = playing ? "none" : ""
+      iconPause.style.display = playing ? "" : "none"
+    }
+
+    // Server push events
     this.handleEvent("toggle_playback", () => {
       if (!this.player || !this.player.getPlayerState) return
       const state = this.player.getPlayerState()
@@ -56,14 +63,13 @@ const Player = {
       else this.player.playVideo()
     })
 
-    // Mobile controls: rewind N seconds
     this.handleEvent("rewind", ({ seconds }) => {
       if (!this.player || !this.player.getCurrentTime) return
       const t = Math.max(0, this.player.getCurrentTime() - seconds)
       this.player.seekTo(t, true)
     })
 
-    // Spacebar toggle in focus mode
+    // Spacebar toggle
     this._onKeydown = (e) => {
       if (e.code !== "Space") return
       const page = document.getElementById("player-page")
@@ -133,6 +139,7 @@ const Player = {
       this.stopTicking()
       this.pushEvent("player_state", { state: "ended" })
     }
+    this.syncIcons()
   },
 
   highlightWord(time) {

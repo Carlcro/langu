@@ -4,8 +4,20 @@ defmodule LanguWeb.PlayerLive.Index do
   alias Langu.Content
   alias Langu.Content.{YouTube, Podcast, RSS, LevelDetector, ContentWorker, Progress}
 
+  @code_to_name %{"fr" => "French", "es" => "Spanish", "de" => "German", "en" => "English", "it" => "Italian", "pt" => "Portuguese"}
+  @ai_levels ~w(A1 A2 B1 B2 C1 C2)
+  @ai_content_types [
+    {"Dialogue", "dialogue", "hero-chat-bubble-left-right-solid", "Two people talking"},
+    {"Interview", "interview", "hero-microphone-solid", "Host meets guest"},
+    {"Debate", "debate", "hero-scale-solid", "Opposing views"},
+    {"Story", "story", "hero-book-open-solid", "A short narrative"},
+    {"News", "news", "hero-newspaper-solid", "Breaking story"},
+    {"Monologue", "monologue", "hero-user-solid", "One voice explains"}
+  ]
+
   def mount(_params, _session, socket) do
     lang = socket.assigns.current_scope.learning_language
+    lang_name = @code_to_name[lang] || "French"
     sources = Content.list_all_sources(%{language: lang})
 
     # Subscribe to library updates so new content appears automatically
@@ -26,7 +38,16 @@ defmodule LanguWeb.PlayerLive.Index do
        filter_level: nil,
        filter_type: nil,
        filter_language: lang,
-       show_add_form: false
+       ai_form: to_form(%{
+         "topic" => "",
+         "level" => "A2",
+         "content_type" => "dialogue",
+         "language" => lang_name,
+         "lang_code" => lang,
+         "grammar_focus" => ""
+       }),
+       ai_levels: @ai_levels,
+       ai_content_types: @ai_content_types
      )
      |> allow_upload(:audio_file,
        accept: ~w(audio/*),
@@ -51,8 +72,22 @@ defmodule LanguWeb.PlayerLive.Index do
     {:noreply, assign(socket, sources: sources, filter_type: type)}
   end
 
-  def handle_event("toggle_add_form", _params, socket) do
-    {:noreply, assign(socket, show_add_form: !socket.assigns.show_add_form)}
+
+  # --- AI generation ---
+
+  def handle_event("validate_ai", params, socket) do
+    params =
+      params
+      |> Map.put("language", socket.assigns.ai_form[:language].value)
+      |> Map.put("lang_code", socket.assigns.ai_form[:lang_code].value)
+
+    {:noreply, assign(socket, ai_form: to_form(params))}
+  end
+
+  def handle_event("generate_ai", params, socket) do
+    user = socket.assigns.current_scope.user
+    ContentWorker.generate_ai(user, params)
+    {:noreply, socket}
   end
 
 
@@ -70,7 +105,7 @@ defmodule LanguWeb.PlayerLive.Index do
         case Content.get_source_by_url(url) do
           nil ->
             ContentWorker.process_youtube(user, url)
-            {:noreply, assign(socket, show_add_form: false)}
+            {:noreply, socket}
 
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}
@@ -80,7 +115,7 @@ defmodule LanguWeb.PlayerLive.Index do
         case Content.get_source_by_url(url) do
           nil ->
             ContentWorker.process_podcast(user, url)
-            {:noreply, assign(socket, show_add_form: false)}
+            {:noreply, socket}
 
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}
@@ -393,105 +428,211 @@ defmodule LanguWeb.PlayerLive.Index do
             <h1 class="font-display text-3xl font-bold tracking-tight">Library</h1>
             <p class="text-base-content/40 text-sm mt-1">Explore content at your level</p>
           </div>
-          <button phx-click="toggle_add_form" class="btn btn-primary btn-sm gap-1.5 shadow-sm shadow-primary/15">
+          <button
+            phx-click={JS.toggle(to: "#add-content-panel")}
+            class="btn btn-primary btn-sm gap-1.5 shadow-sm shadow-primary/15"
+          >
             <.icon name="hero-plus" class="size-4" /> Add Content
           </button>
         </div>
 
         <%!-- Add Content Form (collapsible) --%>
-        <div :if={@show_add_form} class="rounded-2xl bg-base-200 border border-base-300 p-6 space-y-6 animate-slide-open stagger-children">
+        <div id="add-content-panel" style="display: none;" class="rounded-2xl bg-base-200 border border-base-300 p-6 space-y-6 animate-slide-open stagger-children">
           <div class="flex items-center justify-between">
             <h3 class="font-display text-lg font-semibold">Add Content</h3>
-            <button phx-click="toggle_add_form" class="btn btn-ghost btn-xs">
+            <button phx-click={JS.hide(to: "#add-content-panel")} class="btn btn-ghost btn-xs">
               <.icon name="hero-x-mark" class="size-4" />
             </button>
           </div>
 
-          <%!-- URL input --%>
-          <div class="space-y-2">
-            <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Paste a link</label>
-            <.form for={@url_form} phx-submit="submit_url" class="flex gap-2">
-              <input
-                type="url"
-                name="url"
-                value={@url_form[:url].value}
-                placeholder="YouTube URL, podcast MP3, or RSS feed..."
-                class="input input-bordered flex-1 focus:border-primary"
-                disabled={@loading}
-                required
-              />
-              <button type="submit" class="btn btn-primary btn-sm gap-1.5" disabled={@loading}>
-                <%= if @loading do %>
-                  <span class="loading loading-spinner loading-sm"></span>
-                <% else %>
-                  <.icon name="hero-arrow-right" class="size-4" />
-                <% end %>
-                Go
-              </button>
-            </.form>
-            <div class="flex gap-4 text-xs text-base-content/30 pt-0.5">
-              <span class="flex items-center gap-1">
-                <.icon name="hero-play-solid" class="size-3 text-error/50" /> YouTube
-              </span>
-              <span class="flex items-center gap-1">
-                <.icon name="hero-microphone-solid" class="size-3 text-info/50" /> Podcast / MP3
-              </span>
-              <span class="flex items-center gap-1">
-                <.icon name="hero-rss-solid" class="size-3 text-accent/50" /> RSS Feed
-              </span>
-            </div>
+          <%!-- Tab switcher --%>
+          <div class="flex gap-1 bg-base-300/50 rounded-lg p-1">
+            <button
+              id="tab-btn-import"
+              phx-click={
+                JS.show(to: "#tab-import")
+                |> JS.hide(to: "#tab-generate")
+                |> JS.add_class("btn-active", to: "#tab-btn-import")
+                |> JS.remove_class("btn-active", to: "#tab-btn-generate")
+              }
+              class="flex-1 btn btn-sm gap-1.5 btn-active"
+            >
+              <.icon name="hero-arrow-down-tray" class="size-4" /> Import
+            </button>
+            <button
+              id="tab-btn-generate"
+              phx-click={
+                JS.show(to: "#tab-generate")
+                |> JS.hide(to: "#tab-import")
+                |> JS.add_class("btn-active", to: "#tab-btn-generate")
+                |> JS.remove_class("btn-active", to: "#tab-btn-import")
+              }
+              class="flex-1 btn btn-sm gap-1.5"
+            >
+              <.icon name="hero-sparkles-solid" class="size-4" /> Generate with AI
+            </button>
           </div>
 
-          <%!-- Divider --%>
-          <div class="flex items-center gap-3">
-            <div class="flex-1 h-px bg-base-300"></div>
-            <span class="text-xs text-base-content/20 font-medium">or</span>
-            <div class="flex-1 h-px bg-base-300"></div>
-          </div>
-
-          <%!-- File upload --%>
-          <form phx-submit="upload_audio" phx-change="validate_upload">
+          <%!-- Import tab --%>
+          <div id="tab-import" class="space-y-6">
+            <%!-- URL input --%>
             <div class="space-y-2">
-              <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Upload audio</label>
-              <div class="dropzone-idle rounded-xl border-2 border-dashed border-base-300 hover:border-primary/30 transition-colors p-6 text-center space-y-3 cursor-pointer">
-                <div class="dropzone-icon w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center mx-auto">
-                  <.icon name="hero-arrow-up-tray" class="size-5 text-secondary" />
-                </div>
-                <div>
-                  <p class="text-sm text-base-content/60 font-medium">Drop an audio file here</p>
-                  <p class="text-xs text-base-content/30 mt-0.5">MP3, M4A, WAV, OGG, FLAC, or WebM &middot; up to 200MB</p>
-                </div>
-                <.live_file_input upload={@uploads.audio_file} class="file-input file-input-bordered file-input-sm w-full max-w-xs" />
-
-                <%= for entry <- @uploads.audio_file.entries do %>
-                  <div class="flex items-center gap-3 justify-center bg-base-100 rounded-lg p-2.5">
-                    <.icon name="hero-musical-note" class="size-4 text-primary" />
-                    <span class="text-sm font-medium truncate max-w-[200px]">{entry.client_name}</span>
-                    <progress class="progress progress-primary w-28" value={entry.progress} max="100">
-                      {entry.progress}%
-                    </progress>
-                  </div>
-                  <%= for err <- upload_errors(@uploads.audio_file, entry) do %>
-                    <p class="text-error text-sm">{upload_error_to_string(err)}</p>
+              <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Paste a link</label>
+              <.form for={@url_form} phx-submit="submit_url" class="flex gap-2">
+                <input
+                  type="url"
+                  name="url"
+                  value={@url_form[:url].value}
+                  placeholder="YouTube URL, podcast MP3, or RSS feed..."
+                  class="input input-bordered flex-1 focus:border-primary"
+                  disabled={@loading}
+                  required
+                />
+                <button type="submit" class="btn btn-primary btn-sm gap-1.5" disabled={@loading}>
+                  <%= if @loading do %>
+                    <span class="loading loading-spinner loading-sm"></span>
+                  <% else %>
+                    <.icon name="hero-arrow-right" class="size-4" />
                   <% end %>
-                <% end %>
+                  Go
+                </button>
+              </.form>
+              <div class="flex gap-4 text-xs text-base-content/30 pt-0.5">
+                <span class="flex items-center gap-1">
+                  <.icon name="hero-play-solid" class="size-3 text-error/50" /> YouTube
+                </span>
+                <span class="flex items-center gap-1">
+                  <.icon name="hero-microphone-solid" class="size-3 text-info/50" /> Podcast / MP3
+                </span>
+                <span class="flex items-center gap-1">
+                  <.icon name="hero-rss-solid" class="size-3 text-accent/50" /> RSS Feed
+                </span>
               </div>
             </div>
 
-            <button
-              :if={@uploads.audio_file.entries != []}
-              type="submit"
-              class="btn btn-secondary btn-sm gap-1.5 mt-3"
-              disabled={@loading}
-            >
-              <%= if @loading do %>
-                <span class="loading loading-spinner loading-sm"></span>
-              <% else %>
-                <.icon name="hero-sparkles-solid" class="size-4" />
-              <% end %>
-              Transcribe
-            </button>
-          </form>
+            <%!-- Divider --%>
+            <div class="flex items-center gap-3">
+              <div class="flex-1 h-px bg-base-300"></div>
+              <span class="text-xs text-base-content/20 font-medium">or</span>
+              <div class="flex-1 h-px bg-base-300"></div>
+            </div>
+
+            <%!-- File upload --%>
+            <form phx-submit="upload_audio" phx-change="validate_upload">
+              <div class="space-y-2">
+                <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Upload audio</label>
+                <div class="dropzone-idle rounded-xl border-2 border-dashed border-base-300 hover:border-primary/30 transition-colors p-6 text-center space-y-3 cursor-pointer">
+                  <div class="dropzone-icon w-10 h-10 rounded-xl bg-secondary/10 flex items-center justify-center mx-auto">
+                    <.icon name="hero-arrow-up-tray" class="size-5 text-secondary" />
+                  </div>
+                  <div>
+                    <p class="text-sm text-base-content/60 font-medium">Drop an audio file here</p>
+                    <p class="text-xs text-base-content/30 mt-0.5">MP3, M4A, WAV, OGG, FLAC, or WebM &middot; up to 200MB</p>
+                  </div>
+                  <.live_file_input upload={@uploads.audio_file} class="file-input file-input-bordered file-input-sm w-full max-w-xs" />
+
+                  <%= for entry <- @uploads.audio_file.entries do %>
+                    <div class="flex items-center gap-3 justify-center bg-base-100 rounded-lg p-2.5">
+                      <.icon name="hero-musical-note" class="size-4 text-primary" />
+                      <span class="text-sm font-medium truncate max-w-[200px]">{entry.client_name}</span>
+                      <progress class="progress progress-primary w-28" value={entry.progress} max="100">
+                        {entry.progress}%
+                      </progress>
+                    </div>
+                    <%= for err <- upload_errors(@uploads.audio_file, entry) do %>
+                      <p class="text-error text-sm">{upload_error_to_string(err)}</p>
+                    <% end %>
+                  <% end %>
+                </div>
+              </div>
+
+              <button
+                :if={@uploads.audio_file.entries != []}
+                type="submit"
+                class="btn btn-secondary btn-sm gap-1.5 mt-3"
+                disabled={@loading}
+              >
+                <%= if @loading do %>
+                  <span class="loading loading-spinner loading-sm"></span>
+                <% else %>
+                  <.icon name="hero-sparkles-solid" class="size-4" />
+                <% end %>
+                Transcribe
+              </button>
+            </form>
+          </div>
+
+          <%!-- Generate with AI tab --%>
+          <div id="tab-generate" style="display: none;">
+            <.form for={@ai_form} phx-submit="generate_ai" phx-change="validate_ai" class="space-y-6">
+              <%!-- Content Type --%>
+              <div class="space-y-2.5">
+                <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">What kind of content?</label>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  <label
+                    :for={{label, value, icon, _desc} <- @ai_content_types}
+                    class="radio-pill radio-pill-primary relative flex flex-col items-center gap-1.5 rounded-xl border border-base-300 p-3 cursor-pointer text-base-content/50 hover:border-primary/30 hover:text-base-content/70"
+                  >
+                    <input type="radio" name="content_type" value={value} checked={@ai_form[:content_type].value == value} class="hidden" />
+                    <.icon name={icon} class="size-5" />
+                    <span class="text-xs font-medium text-center leading-tight">{label}</span>
+                  </label>
+                </div>
+              </div>
+
+              <%!-- Topic --%>
+              <div class="space-y-2">
+                <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Topic</label>
+                <input
+                  type="text"
+                  name="topic"
+                  value={@ai_form[:topic].value}
+                  placeholder={ai_topic_placeholder(@ai_form[:content_type].value)}
+                  class="input input-bordered w-full focus:border-primary"
+                  required
+                />
+              </div>
+
+              <%!-- Level --%>
+              <div class="space-y-2.5">
+                <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Level</label>
+                <div class="flex gap-1.5">
+                  <label
+                    :for={level <- @ai_levels}
+                    class={[
+                      "radio-pill flex-1 text-center py-2 rounded-lg text-sm font-medium cursor-pointer border border-base-300 text-base-content/40 hover:border-base-content/20",
+                      ai_level_pill_class(level)
+                    ]}
+                  >
+                    <input type="radio" name="level" value={level} checked={@ai_form[:level].value == level} class="hidden" />
+                    {level}
+                  </label>
+                </div>
+              </div>
+
+              <input type="hidden" name="language" value={@ai_form[:language].value} />
+              <input type="hidden" name="lang_code" value={@ai_form[:lang_code].value} />
+
+              <%!-- Grammar Focus --%>
+              <div class="space-y-2">
+                <label class="text-xs text-base-content/40 font-medium uppercase tracking-wider">Grammar focus <span class="normal-case text-base-content/20">(optional)</span></label>
+                <input
+                  type="text"
+                  name="grammar_focus"
+                  value={@ai_form[:grammar_focus].value}
+                  placeholder="e.g. passé composé, subjunctive, reflexive verbs..."
+                  class="input input-bordered w-full focus:border-primary"
+                />
+                <p class="text-xs text-base-content/20">The AI will naturally incorporate this grammar into the content</p>
+              </div>
+
+              <%!-- Generate button --%>
+              <button type="submit" class="btn btn-primary w-full gap-2 shadow-sm shadow-primary/15">
+                <.icon name="hero-sparkles-solid" class="size-5" />
+                Generate content
+              </button>
+            </.form>
+          </div>
         </div>
 
         <%!-- RSS Episode Picker --%>
@@ -714,4 +855,18 @@ defmodule LanguWeb.PlayerLive.Index do
   defp upload_error_to_string(:not_accepted), do: "Invalid file type"
   defp upload_error_to_string(:too_many_files), do: "Only one file at a time"
   defp upload_error_to_string(err), do: inspect(err)
+
+  # --- AI form helpers ---
+
+  defp ai_level_pill_class(level) when level in ~w(A1 A2), do: "radio-pill-success"
+  defp ai_level_pill_class(level) when level in ~w(B1 B2), do: "radio-pill-warning"
+  defp ai_level_pill_class(_), do: "radio-pill-error"
+
+  defp ai_topic_placeholder("dialogue"), do: "e.g. ordering coffee, weekend plans..."
+  defp ai_topic_placeholder("interview"), do: "e.g. a chef talks about French cuisine..."
+  defp ai_topic_placeholder("debate"), do: "e.g. is social media good or bad?..."
+  defp ai_topic_placeholder("story"), do: "e.g. a cat's adventure in Paris..."
+  defp ai_topic_placeholder("news"), do: "e.g. a new museum opening, a sports event..."
+  defp ai_topic_placeholder("monologue"), do: "e.g. how to make crêpes, travel tips for Lyon..."
+  defp ai_topic_placeholder(_), do: "e.g. ordering coffee..."
 end

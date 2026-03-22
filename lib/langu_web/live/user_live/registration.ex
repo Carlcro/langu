@@ -5,10 +5,10 @@ defmodule LanguWeb.UserLive.Registration do
   alias Langu.Accounts.User
 
   @languages [
-    {"fr", "French", "🇫🇷"},
-    {"es", "Spanish", "🇪🇸"},
-    {"de", "German", "🇩🇪"},
-    {"en", "English", "🇬🇧"}
+    {"fr", "French"},
+    {"es", "Spanish"},
+    {"de", "German"},
+    {"en", "English"}
   ]
 
   @impl true
@@ -29,7 +29,7 @@ defmodule LanguWeb.UserLive.Registration do
               <label class="block text-sm font-medium mb-2">I want to learn</label>
               <div class="grid grid-cols-2 gap-2">
                 <label
-                  :for={{code, name, flag} <- @languages}
+                  :for={{code, name} <- @languages}
                   class="radio-pill radio-pill-primary"
                 >
                   <input
@@ -40,7 +40,7 @@ defmodule LanguWeb.UserLive.Registration do
                     class="hidden"
                   />
                   <span class="flex items-center gap-2 text-sm font-medium">
-                    <span class="text-base">{flag}</span> {name}
+                    <.flag code={code} class="size-5 rounded-sm" /> {name}
                   </span>
                 </label>
               </div>

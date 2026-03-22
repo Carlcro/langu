@@ -359,6 +359,73 @@ form:has(input[name="level"][value="C2"]:checked) [data-hint-level="C2"] {
   }
 }
 
+/* ─── Floating audio player ──────────────────────── */
+
+/* Entrance — opacity-only fade, no transforms that could break positioning */
+@keyframes player-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.floating-player {
+  animation: player-fade-in 0.35s ease-out both;
+}
+
+/* Rewind button — triple feedback: spin + ring + floating label */
+
+/* 1. Icon spins full rotation backward */
+@keyframes rewind-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(-360deg); }
+}
+
+/* 2. Ring pulse expands outward and fades */
+@keyframes rewind-ring {
+  0%   { box-shadow: 0 0 0 0 oklch(from var(--color-primary) l c h / 0.35); }
+  100% { box-shadow: 0 0 0 14px oklch(from var(--color-primary) l c h / 0); }
+}
+
+/* 3. Floating "-5s" pops up and fades */
+@keyframes rewind-label {
+  0%   { opacity: 0; transform: translateX(-50%) translateY(0) scale(0.6); }
+  25%  { opacity: 1; transform: translateX(-50%) translateY(-0.5rem) scale(1.05); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-1.5rem) scale(0.85); }
+}
+
+/* 4. Button scale bounce */
+@keyframes rewind-bounce {
+  0%   { transform: scale(1); }
+  30%  { transform: scale(0.85); }
+  60%  { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+/* Trigger all animations via .rewinding class */
+.rewind-btn.rewinding {
+  animation: rewind-bounce 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+             rewind-ring 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.rewind-btn.rewinding .rewind-icon {
+  animation: rewind-spin 0.4s cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+
+.rewind-btn.rewinding::after {
+  content: "-5s";
+  position: absolute;
+  top: -0.125rem;
+  left: 50%;
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
+  pointer-events: none;
+  animation: rewind-label 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Clean up class after animations complete */
+.rewind-btn { animation-fill-mode: none; }
+
 /* Player focus mode — line opacity managed by JS */
 [data-view-mode="focus"] .transcript-line {
   transition: opacity 0.35s ease-out;

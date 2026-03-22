@@ -474,4 +474,43 @@ defmodule LanguWeb.CoreComponents do
   def translate_errors(errors, field) when is_list(errors) do
     for {^field, {msg, opts}} <- errors, do: translate_error({msg, opts})
   end
+
+  @doc """
+  Renders a country flag as an inline SVG that works on all platforms.
+
+  ## Examples
+
+      <.flag code="fr" />
+      <.flag code="en" class="size-5" />
+  """
+  attr :code, :string, required: true
+  attr :class, :string, default: "size-5"
+
+  def flag(assigns) do
+    ~H"""
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" class={@class} aria-label={@code}>
+      <%= case @code do %>
+        <% "fr" -> %>
+          <rect width="213.3" height="480" fill="#002654" />
+          <rect x="213.3" width="213.4" height="480" fill="#fff" />
+          <rect x="426.7" width="213.3" height="480" fill="#ce1126" />
+        <% "es" -> %>
+          <rect width="640" height="480" fill="#c60b1e" />
+          <rect y="120" width="640" height="240" fill="#ffc400" />
+        <% "de" -> %>
+          <rect width="640" height="160" fill="#000" />
+          <rect y="160" width="640" height="160" fill="#d00" />
+          <rect y="320" width="640" height="160" fill="#ffce00" />
+        <% "en" -> %>
+          <rect width="640" height="480" fill="#012169" />
+          <path d="M75 0l244 181L562 0h78v62L400 241l240 178v61h-80L320 301 81 480H0v-60l239-178L0 64V0z" fill="#fff" />
+          <path d="M424 281l216 159v40L369 281zm-184 20l6 35L54 480H0zM640 0v3L391 191l2-44L590 0zM0 0l239 176h-60L0 42z" fill="#c8102e" />
+          <path d="M241 0v480h160V0zM0 160v160h640V160z" fill="#fff" />
+          <path d="M0 193v96h640v-96zM273 0v480h96V0z" fill="#c8102e" />
+        <% _ -> %>
+          <rect width="640" height="480" fill="#ccc" />
+      <% end %>
+    </svg>
+    """
+  end
 end
