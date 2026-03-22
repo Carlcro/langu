@@ -1,7 +1,7 @@
 defmodule Langu.Content.YouTube do
   @moduledoc """
   Fetches YouTube video metadata and audio using yt-dlp,
-  then transcribes with OpenAI Whisper for accurate word-level timestamps.
+  then transcribes with ElevenLabs Scribe for accurate word-level timestamps.
   """
 
   alias Langu.Content.Whisper

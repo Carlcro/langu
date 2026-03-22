@@ -1,10 +1,11 @@
 defmodule Langu.Vocabulary.Translator do
   @moduledoc """
-  Translates words using the OpenAI API with context-aware prompts.
+  Translates words using the Claude API with context-aware prompts.
   Returns translation, pronunciation, and grammar notes.
   """
 
-  @api_url "https://api.openai.com/v1/chat/completions"
+  @api_url "https://api.anthropic.com/v1/messages"
+  @model "claude-haiku-4-5-20251001"
 
   @doc """
   Translates a word from source_language to target_language.
@@ -12,10 +13,10 @@ defmodule Langu.Vocabulary.Translator do
   Returns `{:ok, %{translation: ..., pronunciation: ..., grammar_notes: ...}}` or `{:error, reason}`.
   """
   def translate(word, source_language, target_language, context \\ nil) do
-    api_key = System.get_env("OPENAI_API_KEY")
+    api_key = System.get_env("CLAUDE_API_KEY")
 
     if is_nil(api_key) or api_key == "" do
-      {:error, "OPENAI_API_KEY not set"}
+      {:error, "CLAUDE_API_KEY not set"}
     else
       do_translate(word, source_language, target_language, context, api_key)
     end
@@ -41,21 +42,25 @@ defmodule Langu.Vocabulary.Translator do
     """
 
     body = %{
-      "model" => "gpt-4o-mini",
+      "model" => @model,
+      "system" => "You are a language learning assistant. Respond only with valid JSON.",
       "messages" => [
-        %{"role" => "system", "content" => "You are a language learning assistant. Respond only with valid JSON."},
         %{"role" => "user", "content" => prompt}
       ],
-      "temperature" => 0.1
+      "temperature" => 0.1,
+      "max_tokens" => 256
     }
 
     case Req.post(@api_url,
            json: body,
-           headers: [{"authorization", "Bearer #{api_key}"}],
+           headers: [
+             {"x-api-key", api_key},
+             {"anthropic-version", "2023-06-01"}
+           ],
            receive_timeout: 30_000
          ) do
       {:ok, %{status: 200, body: resp}} ->
-        content = get_in(resp, ["choices", Access.at(0), "message", "content"]) || ""
+        content = get_in(resp, ["content", Access.at(0), "text"]) || ""
         parse_translation(content)
 
       {:ok, %{status: status, body: resp}} ->
@@ -68,7 +73,6 @@ defmodule Langu.Vocabulary.Translator do
   end
 
   defp parse_translation(content) do
-    # Strip markdown code fences if present
     json_str =
       content
       |> String.replace(~r/```json\s*/, "")

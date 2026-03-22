@@ -1,19 +1,20 @@
 defmodule Langu.Content.LevelDetector do
   @moduledoc """
-  Detects CEFR level (A1-C2) of content by analyzing transcript text with GPT-4o-mini.
+  Detects CEFR level (A1-C2) of content by analyzing transcript text with Claude.
   """
 
-  @api_url "https://api.openai.com/v1/chat/completions"
+  @api_url "https://api.anthropic.com/v1/messages"
+  @model "claude-haiku-4-5-20251001"
 
   @doc """
   Analyzes transcript segments and returns a CEFR level string (A1, A2, B1, B2, C1, C2).
   Takes a sample of the transcript to keep costs low.
   """
   def detect(segments) when is_list(segments) do
-    api_key = System.get_env("OPENAI_API_KEY")
+    api_key = System.get_env("CLAUDE_API_KEY")
 
     if is_nil(api_key) or api_key == "" do
-      {:error, "OPENAI_API_KEY not set"}
+      {:error, "CLAUDE_API_KEY not set"}
     else
       text = sample_text(segments)
       do_detect(text, api_key)
@@ -45,9 +46,9 @@ defmodule Langu.Content.LevelDetector do
     """
 
     body = %{
-      "model" => "gpt-4o-mini",
+      "model" => @model,
+      "system" => "You are a language proficiency assessor. Respond with only the CEFR level code (A1, A2, B1, B2, C1, or C2). Nothing else.",
       "messages" => [
-        %{"role" => "system", "content" => "You are a language proficiency assessor. Respond with only the CEFR level code (A1, A2, B1, B2, C1, or C2). Nothing else."},
         %{"role" => "user", "content" => prompt}
       ],
       "temperature" => 0.1,
@@ -56,12 +57,15 @@ defmodule Langu.Content.LevelDetector do
 
     case Req.post(@api_url,
            json: body,
-           headers: [{"authorization", "Bearer #{api_key}"}],
+           headers: [
+             {"x-api-key", api_key},
+             {"anthropic-version", "2023-06-01"}
+           ],
            receive_timeout: 15_000
          ) do
       {:ok, %{status: 200, body: resp}} ->
         content =
-          get_in(resp, ["choices", Access.at(0), "message", "content"])
+          get_in(resp, ["content", Access.at(0), "text"])
           |> to_string()
           |> String.trim()
           |> String.upcase()

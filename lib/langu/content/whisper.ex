@@ -1,10 +1,10 @@
 defmodule Langu.Content.Whisper do
   @moduledoc """
-  Transcribes audio using the OpenAI Whisper API with word-level timestamps.
+  Transcribes audio using ElevenLabs Scribe v2 with word-level timestamps.
+  Supports files up to 3GB without chunking.
   """
 
-  @whisper_url "https://api.openai.com/v1/audio/transcriptions"
-  @max_file_size 25 * 1024 * 1024
+  @scribe_url "https://api.elevenlabs.io/v1/speech-to-text"
 
   @doc """
   Transcribes an audio file and returns word-level segments.
@@ -13,32 +13,10 @@ defmodule Langu.Content.Whisper do
   Each segment is `%{text: ..., start_time: ..., end_time: ..., position: ...}`.
   """
   def transcribe(audio_path, opts \\ []) do
-    api_key = System.get_env("OPENAI_API_KEY")
+    api_key = System.get_env("ELEVENLABS_API_KEY")
 
     if is_nil(api_key) or api_key == "" do
-      {:error, "OPENAI_API_KEY not set"}
-    else
-      file_size = File.stat!(audio_path).size
-
-      if file_size > @max_file_size do
-        # Auto-chunk large files with ffmpeg
-        Langu.Content.AudioChunker.chunk_and_transcribe(audio_path, opts)
-      else
-        language = Keyword.get(opts, :language)
-        do_transcribe(audio_path, api_key, language)
-      end
-    end
-  end
-
-  @doc """
-  Transcribes a single audio file without size checking or chunking.
-  Used by AudioChunker for individual chunks.
-  """
-  def transcribe_single(audio_path, opts \\ []) do
-    api_key = System.get_env("OPENAI_API_KEY")
-
-    if is_nil(api_key) or api_key == "" do
-      {:error, "OPENAI_API_KEY not set"}
+      {:error, "ELEVENLABS_API_KEY not set"}
     else
       language = Keyword.get(opts, :language)
       do_transcribe(audio_path, api_key, language)
@@ -46,42 +24,41 @@ defmodule Langu.Content.Whisper do
   end
 
   defp do_transcribe(audio_path, api_key, language) do
-    form_data =
+    form_fields =
       [
-        {:file, audio_path},
-        {:model, "whisper-1"},
-        {:response_format, "verbose_json"},
-        {:"timestamp_granularities[]", "word"}
+        {"model_id", "scribe_v2"},
+        {"timestamps_granularity", "word"},
+        {"tag_audio_events", "false"}
       ]
       |> maybe_add_language(language)
 
-    multipart = build_multipart(form_data, audio_path)
+    multipart = build_multipart(form_fields, audio_path)
 
-    case Req.post(@whisper_url,
+    case Req.post(@scribe_url,
            body: multipart.body,
            headers: [
-             {"authorization", "Bearer #{api_key}"},
+             {"xi-api-key", api_key},
              {"content-type", multipart.content_type}
            ],
-           receive_timeout: 300_000
+           receive_timeout: 600_000
          ) do
       {:ok, %{status: 200, body: body}} ->
         segments = parse_response(body)
         {:ok, segments}
 
       {:ok, %{status: status, body: body}} ->
-        error = if is_map(body), do: get_in(body, ["error", "message"]) || inspect(body), else: inspect(body)
-        {:error, "Whisper API error (#{status}): #{error}"}
+        error = if is_map(body), do: inspect(body), else: inspect(body)
+        {:error, "Scribe API error (#{status}): #{error}"}
 
       {:error, reason} ->
-        {:error, "Whisper API request failed: #{inspect(reason)}"}
+        {:error, "Scribe API request failed: #{inspect(reason)}"}
     end
   end
 
-  defp maybe_add_language(form_data, nil), do: form_data
-  defp maybe_add_language(form_data, lang), do: form_data ++ [{:language, lang}]
+  defp maybe_add_language(fields, nil), do: fields
+  defp maybe_add_language(fields, lang), do: fields ++ [{"language_code", lang}]
 
-  defp build_multipart(form_data, audio_path) do
+  defp build_multipart(form_fields, audio_path) do
     boundary = "----FormBoundary#{:crypto.strong_rand_bytes(16) |> Base.encode16()}"
     filename = Path.basename(audio_path)
     ext = Path.extname(audio_path) |> String.trim_leading(".")
@@ -99,19 +76,20 @@ defmodule Langu.Content.Whisper do
 
     file_content = File.read!(audio_path)
 
-    parts =
-      Enum.map(form_data, fn
-        {:file, _path} ->
-          "--#{boundary}\r\n" <>
-            "Content-Disposition: form-data; name=\"file\"; filename=\"#{filename}\"\r\n" <>
-            "Content-Type: #{mime}\r\n\r\n"
-            |> then(&(&1 <> file_content <> "\r\n"))
+    # File part
+    file_part =
+      "--#{boundary}\r\n" <>
+        "Content-Disposition: form-data; name=\"file\"; filename=\"#{filename}\"\r\n" <>
+        "Content-Type: #{mime}\r\n\r\n" <>
+        file_content <> "\r\n"
 
-        {key, value} ->
-          "--#{boundary}\r\nContent-Disposition: form-data; name=\"#{key}\"\r\n\r\n#{value}\r\n"
+    # Field parts
+    field_parts =
+      Enum.map_join(form_fields, fn {key, value} ->
+        "--#{boundary}\r\nContent-Disposition: form-data; name=\"#{key}\"\r\n\r\n#{value}\r\n"
       end)
 
-    body = Enum.join(parts) <> "--#{boundary}--\r\n"
+    body = file_part <> field_parts <> "--#{boundary}--\r\n"
 
     %{
       body: body,
@@ -121,10 +99,11 @@ defmodule Langu.Content.Whisper do
 
   defp parse_response(%{"words" => words}) when is_list(words) do
     words
+    |> Enum.filter(fn w -> w["type"] == "word" end)
     |> Enum.with_index()
     |> Enum.map(fn {word, idx} ->
       %{
-        text: word["word"] |> String.trim(),
+        text: word["text"] |> String.trim(),
         start_time: word["start"],
         end_time: word["end"],
         position: idx

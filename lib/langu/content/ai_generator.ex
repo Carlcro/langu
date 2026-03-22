@@ -1,15 +1,16 @@
 defmodule Langu.Content.AIGenerator do
   @moduledoc """
-  Generates language learning content using OpenAI + ElevenLabs:
-  1. GPT-4o-mini generates a dialogue script with two speakers
-  2. ElevenLabs TTS converts each line to audio (parallel, different voices, level-based speed)
-  3. ffmpeg stitches lines with silence gaps into one file
-  4. Whisper transcribes the final audio for word-level timestamps
+  Generates language learning content using Claude + ElevenLabs:
+  1. Claude generates a dialogue script with two speakers
+  2. ElevenLabs TTS with-timestamps converts each line (parallel, different voices, level-based speed)
+  3. Word timestamps built from character-level alignment with cumulative offsets
+  4. ffmpeg stitches lines with silence gaps into one file
   """
 
-  alias Langu.Content.{Podcast, Whisper}
+  alias Langu.Content.Podcast
 
-  @api_url "https://api.openai.com/v1/chat/completions"
+  @api_url "https://api.anthropic.com/v1/messages"
+  @claude_model "claude-haiku-4-5-20251001"
   @elevenlabs_tts_url "https://api.elevenlabs.io/v1/text-to-speech"
   @elevenlabs_model "eleven_multilingual_v2"
   @silence_ms 500
@@ -42,12 +43,12 @@ defmodule Langu.Content.AIGenerator do
   Generates a complete content piece with two-voice dialogue.
   """
   def generate(opts) do
-    openai_key = System.get_env("OPENAI_API_KEY")
+    claude_key = System.get_env("CLAUDE_API_KEY")
     elevenlabs_key = System.get_env("ELEVENLABS_API_KEY")
 
     cond do
-      is_nil(openai_key) or openai_key == "" ->
-        {:error, "OPENAI_API_KEY not set"}
+      is_nil(claude_key) or claude_key == "" ->
+        {:error, "CLAUDE_API_KEY not set"}
 
       is_nil(elevenlabs_key) or elevenlabs_key == "" ->
         {:error, "ELEVENLABS_API_KEY not set"}
@@ -67,14 +68,15 @@ defmodule Langu.Content.AIGenerator do
 
         progress.("Writing script...", 1)
 
-        with {:ok, %{title: title, lines: lines}} <-
-               generate_script(topic, level, language, grammar_focus, content_type, openai_key),
+        with {:ok, %{title: title, lines: lines, speakers: speakers}} <-
+               generate_script(topic, level, language, grammar_focus, content_type, claude_key),
              _ = progress.("Generating audio (#{length(lines)} lines)...", 2),
              {:ok, audio_path, audio_url, segments} <-
                generate_and_align_dialogue(
                  lines,
                  voice1,
                  voice2,
+                 speakers,
                  source_id,
                  elevenlabs_key,
                  progress,
@@ -132,6 +134,7 @@ defmodule Langu.Content.AIGenerator do
 
     Respond in JSON with exactly these fields:
     - "title": a short, descriptive title in English (max 60 chars)
+    - "speakers": an object mapping speaker IDs to their gender, e.g. {"speaker_1": "female", "speaker_2": "male"}
     - "lines": an array of objects, each with "speaker" and "text" (the spoken line)
 
     #{speaker_format_instructions(content_type)}
@@ -140,13 +143,9 @@ defmodule Langu.Content.AIGenerator do
     """
 
     body = %{
-      "model" => "gpt-4o-mini",
+      "model" => @claude_model,
+      "system" => "You are an expert #{language} language teacher who creates engaging, level-appropriate content for language learners. Respond only with valid JSON.",
       "messages" => [
-        %{
-          "role" => "system",
-          "content" =>
-            "You are an expert #{language} language teacher who creates engaging, level-appropriate content for language learners. Respond only with valid JSON."
-        },
         %{"role" => "user", "content" => prompt}
       ],
       "temperature" => 0.8,
@@ -155,11 +154,14 @@ defmodule Langu.Content.AIGenerator do
 
     case Req.post(@api_url,
            json: body,
-           headers: [{"authorization", "Bearer #{api_key}"}],
+           headers: [
+             {"x-api-key", api_key},
+             {"anthropic-version", "2023-06-01"}
+           ],
            receive_timeout: 60_000
          ) do
       {:ok, %{status: 200, body: resp}} ->
-        content = get_in(resp, ["choices", Access.at(0), "message", "content"]) || ""
+        content = get_in(resp, ["content", Access.at(0), "text"]) || ""
         parse_dialogue(content)
 
       {:ok, %{status: status, body: resp}} ->
@@ -179,8 +181,9 @@ defmodule Langu.Content.AIGenerator do
       |> String.trim()
 
     case Jason.decode(json_str) do
-      {:ok, %{"title" => title, "lines" => lines}} when is_list(lines) ->
-        {:ok, %{title: title, lines: lines}}
+      {:ok, %{"title" => title, "lines" => lines} = data} when is_list(lines) ->
+        speakers = Map.get(data, "speakers", %{})
+        {:ok, %{title: title, lines: lines, speakers: speakers}}
 
       {:ok, _} ->
         {:error, "Unexpected dialogue format"}
@@ -190,36 +193,90 @@ defmodule Langu.Content.AIGenerator do
     end
   end
 
-  # --- Dialogue Audio Generation + Global Whisper Alignment ---
+  # --- Dialogue Audio Generation with ElevenLabs Timestamps ---
 
-  defp generate_and_align_dialogue(lines, voice1, voice2, source_id, elevenlabs_key, progress, lang_code, speed) do
+  @female_voices ~w(alice lily sarah jessica)
+  @male_voices ~w(george daniel eric charlie brian roger)
+
+  # Assign voices based on speaker gender from the script.
+  # Ensures female characters get female voices and male characters get male voices.
+  defp assign_voices_by_gender(speakers, default_voice1, default_voice2) do
+    # Collect unique speakers and pick a distinct voice for each gender
+    used = MapSet.new()
+
+    {voice_map, _used} =
+      Enum.reduce(speakers, {%{}, used}, fn {speaker_id, gender}, {map, used_set} ->
+        voice =
+          case gender do
+            "female" -> pick_voice(@female_voices, used_set, default_voice1)
+            "male" -> pick_voice(@male_voices, used_set, default_voice2)
+            _ -> pick_voice(@female_voices ++ @male_voices, used_set, default_voice1)
+          end
+
+        voice_id = Map.get(@voices, voice, voice)
+        {Map.put(map, speaker_id, voice_id), MapSet.put(used_set, voice)}
+      end)
+
+    voice_map
+  end
+
+  # Pick the first available voice not already used, falling back to the default
+  defp pick_voice(candidates, used, default) do
+    Enum.find(candidates, default, fn v -> not MapSet.member?(used, v) end)
+  end
+
+  defp generate_and_align_dialogue(lines, voice1, voice2, speakers, source_id, elevenlabs_key, progress, _lang_code, speed) do
     tmp_dir = System.tmp_dir!()
     run_id = System.unique_integer([:positive])
 
-    voice1_id = Map.get(@voices, voice1, voice1)
-    voice2_id = Map.get(@voices, voice2, voice2)
+    # Build a voice map based on speaker gender from the script
+    voice_map = assign_voices_by_gender(speakers, voice1, voice2)
 
-    # Step 1: Generate TTS for each line in parallel
-    line_files =
+    # Step 1: Generate TTS with timestamps for each line (parallel, max 2 concurrent)
+    line_results =
       lines
       |> Enum.with_index()
       |> Task.async_stream(
         fn {line, index} ->
-          voice_id = if line["speaker"] == "speaker_1", do: voice1_id, else: voice2_id
+          voice_id = Map.get(voice_map, line["speaker"], Map.get(@voices, voice1, voice1))
           path = Path.join(tmp_dir, "langu_line_#{run_id}_#{index}.mp3")
-          :ok = generate_tts_line(line["text"], voice_id, path, elevenlabs_key, speed)
-          {index, path}
+
+          {:ok, alignment} =
+            generate_tts_with_timestamps(line["text"], voice_id, path, elevenlabs_key, speed)
+
+          {index, path, alignment}
         end,
         max_concurrency: 2,
         timeout: 180_000
       )
       |> Enum.map(fn {:ok, result} -> result end)
-      |> Enum.sort_by(fn {index, _} -> index end)
-      |> Enum.map(fn {_, path} -> path end)
+      |> Enum.sort_by(fn {index, _, _} -> index end)
+
+    line_files = Enum.map(line_results, fn {_, path, _} -> path end)
 
     progress.("Stitching audio...", 3)
 
-    # Step 2: Generate silence file and stitch all TTS lines
+    # Step 2: Get each line's audio duration via ffprobe for precise offset calculation
+    line_durations = Enum.map(line_files, &get_audio_duration/1)
+    silence_s = @silence_ms / 1000
+
+    # Step 3: Build word-level segments with correct global offsets
+    progress.("Building word timestamps...", 4)
+
+    {segments, _} =
+      line_results
+      |> Enum.zip(line_durations)
+      |> Enum.reduce({[], 0.0}, fn {{_index, _path, alignment}, duration}, {acc, offset} ->
+        line_words = chars_to_word_segments(alignment, offset)
+        # Next line starts after this line's duration + silence gap
+        next_offset = offset + duration + silence_s
+        {acc ++ line_words, next_offset}
+      end)
+
+    # Number positions sequentially
+    segments = segments |> Enum.with_index() |> Enum.map(fn {seg, i} -> %{seg | position: i} end)
+
+    # Step 4: Stitch audio files with silence
     silence_path = Path.join(tmp_dir, "langu_silence_#{run_id}.mp3")
     generate_silence(@silence_ms, silence_path)
     files_with_silence = Enum.intersperse(line_files, silence_path)
@@ -229,29 +286,10 @@ defmodule Langu.Content.AIGenerator do
 
     case stitch_audio(files_with_silence, dest) do
       :ok ->
-        progress.("Aligning word timestamps...", 4)
-
-        # Step 3: Whisper the FINAL stitched audio for perfectly accurate global timestamps
-        # This eliminates cumulative offset drift from per-line transcription
-        whisper_opts = if lang_code, do: [language: lang_code], else: []
-
-        case Whisper.transcribe(dest, whisper_opts) do
-          {:ok, whisper_segments} ->
-            # Step 4: Align original script words with Whisper output
-            full_script = Enum.map_join(lines, " ", & &1["text"])
-            segments = align_script_with_timestamps(full_script, whisper_segments)
-
-            Enum.each(line_files, &File.rm/1)
-            File.rm(silence_path)
-
-            audio_url = Podcast.audio_url_path(source_id, "mp3")
-            {:ok, dest, audio_url, segments}
-
-          {:error, reason} ->
-            Enum.each(line_files, &File.rm/1)
-            File.rm(silence_path)
-            {:error, "Whisper transcription failed: #{inspect(reason)}"}
-        end
+        Enum.each(line_files, &File.rm/1)
+        File.rm(silence_path)
+        audio_url = Podcast.audio_url_path(source_id, "mp3")
+        {:ok, dest, audio_url, segments}
 
       {:error, reason} ->
         Enum.each(line_files, &File.rm/1)
@@ -260,8 +298,8 @@ defmodule Langu.Content.AIGenerator do
     end
   end
 
-  defp generate_tts_line(text, voice_id, output_path, elevenlabs_key, speed, retries \\ 3) do
-    url = "#{@elevenlabs_tts_url}/#{voice_id}?output_format=mp3_44100_128"
+  defp generate_tts_with_timestamps(text, voice_id, output_path, elevenlabs_key, speed, retries \\ 3) do
+    url = "#{@elevenlabs_tts_url}/#{voice_id}/with-timestamps?output_format=mp3_44100_128"
 
     body = %{
       "text" => text,
@@ -279,13 +317,14 @@ defmodule Langu.Content.AIGenerator do
            headers: [{"xi-api-key", elevenlabs_key}],
            receive_timeout: 60_000
          ) do
-      {:ok, %{status: 200, body: body_data}} ->
-        File.write!(output_path, body_data)
-        :ok
+      {:ok, %{status: 200, body: %{"audio_base64" => audio_b64, "alignment" => alignment}}} ->
+        audio_bytes = Base.decode64!(audio_b64)
+        File.write!(output_path, audio_bytes)
+        {:ok, alignment}
 
       {:ok, %{status: 429}} when retries > 0 ->
         Process.sleep(2_000)
-        generate_tts_line(text, voice_id, output_path, elevenlabs_key, speed, retries - 1)
+        generate_tts_with_timestamps(text, voice_id, output_path, elevenlabs_key, speed, retries - 1)
 
       {:ok, %{status: status, body: resp}} ->
         detail = if is_map(resp), do: inspect(resp), else: ""
@@ -293,6 +332,66 @@ defmodule Langu.Content.AIGenerator do
 
       {:error, reason} ->
         {:error, "ElevenLabs TTS request failed: #{inspect(reason)}"}
+    end
+  end
+
+  # Convert character-level ElevenLabs alignment into word-level segments
+  defp chars_to_word_segments(alignment, time_offset) do
+    chars = alignment["characters"]
+    starts = alignment["character_start_times_seconds"]
+    ends = alignment["character_end_times_seconds"]
+
+    # Walk through characters, group into words by splitting on spaces
+    {words, current_word, word_start, word_end} =
+      Enum.zip([chars, starts, ends])
+      |> Enum.reduce({[], "", nil, nil}, fn {char, start_t, end_t}, {words, current, ws, we} ->
+        if char == " " do
+          if current != "" do
+            word = %{
+              text: current,
+              start_time: ws + time_offset,
+              end_time: we + time_offset,
+              position: 0
+            }
+
+            {words ++ [word], "", nil, nil}
+          else
+            {words, "", nil, nil}
+          end
+        else
+          new_start = if ws == nil, do: start_t, else: ws
+          new_end = end_t
+          {words, current <> char, new_start, new_end}
+        end
+      end)
+
+    # Don't forget the last word
+    if current_word != "" and word_start != nil do
+      last = %{
+        text: current_word,
+        start_time: word_start + time_offset,
+        end_time: word_end + time_offset,
+        position: 0
+      }
+
+      words ++ [last]
+    else
+      words
+    end
+  end
+
+  defp get_audio_duration(path) do
+    case System.cmd("ffprobe", [
+           "-v", "quiet",
+           "-show_entries", "format=duration",
+           "-of", "csv=p=0",
+           path
+         ]) do
+      {output, 0} ->
+        output |> String.trim() |> String.to_float()
+
+      _ ->
+        0.0
     end
   end
 
@@ -401,12 +500,12 @@ defmodule Langu.Content.AIGenerator do
 
   defp speaker_format_instructions(type) when type in ~w(story news monologue) do
     ~s(Use "speaker_1" for all lines since this is a single-voice format.\n) <>
-      ~s(Example: {"title": "A Day in Paris", "lines": [{"speaker": "speaker_1", "text": "Il était une fois..."}, {"speaker": "speaker_1", "text": "Le lendemain matin..."}]})
+      ~s(Example: {"title": "A Day in Paris", "speakers": {"speaker_1": "male"}, "lines": [{"speaker": "speaker_1", "text": "Il était une fois..."}, {"speaker": "speaker_1", "text": "Le lendemain matin..."}]})
   end
 
   defp speaker_format_instructions(_type) do
     ~s(Use "speaker_1" and "speaker_2" for the two speakers.\n) <>
-      ~s(Example: {"title": "At the Bakery", "lines": [{"speaker": "speaker_1", "text": "Bonjour, je voudrais une baguette."}, {"speaker": "speaker_2", "text": "Bien sûr ! Autre chose ?"}]})
+      ~s(Example: {"title": "At the Bakery", "speakers": {"speaker_1": "female", "speaker_2": "male"}, "lines": [{"speaker": "speaker_1", "text": "Bonjour, je voudrais une baguette."}, {"speaker": "speaker_2", "text": "Bien sûr ! Autre chose ?"}]})
   end
 
   # --- Level Descriptions ---
@@ -446,120 +545,4 @@ defmodule Langu.Content.AIGenerator do
 
   defp level_description(_), do: level_description("B1")
 
-  # --- Script/Timestamp Alignment ---
-
-  defp align_script_with_timestamps(script, whisper_segments) do
-    script_words =
-      script
-      |> String.split(~r/\s+/, trim: true)
-
-    normalize = fn word ->
-      word
-      |> String.downcase()
-      |> String.replace(~r/[.,!?;:«»""…\-]/, "")
-      |> String.replace("'", "'")
-    end
-
-    whisper_normalized =
-      Enum.map(whisper_segments, fn seg -> normalize.(seg.text) end)
-
-    {aligned, _} =
-      Enum.reduce(script_words, {[], 0}, fn script_word, {acc, whisper_idx} ->
-        if whisper_idx >= length(whisper_segments) do
-          {acc, whisper_idx}
-        else
-          norm_script = normalize.(script_word)
-          norm_whisper = Enum.at(whisper_normalized, whisper_idx, "")
-          whisper_seg = Enum.at(whisper_segments, whisper_idx)
-
-          cond do
-            norm_script == norm_whisper ->
-              segment = %{
-                text: script_word,
-                start_time: whisper_seg.start_time,
-                end_time: whisper_seg.end_time,
-                position: length(acc)
-              }
-
-              {acc ++ [segment], whisper_idx + 1}
-
-            String.contains?(norm_script, "'") ->
-              parts = String.split(norm_script, "'", parts: 2)
-
-              if length(parts) == 2 and Enum.at(parts, 0) == norm_whisper do
-                next_norm = Enum.at(whisper_normalized, whisper_idx + 1, "")
-                next_seg = Enum.at(whisper_segments, whisper_idx + 1)
-
-                if next_seg && Enum.at(parts, 1) == next_norm do
-                  segment = %{
-                    text: script_word,
-                    start_time: whisper_seg.start_time,
-                    end_time: next_seg.end_time,
-                    position: length(acc)
-                  }
-
-                  {acc ++ [segment], whisper_idx + 2}
-                else
-                  segment = %{
-                    text: script_word,
-                    start_time: whisper_seg.start_time,
-                    end_time: whisper_seg.end_time,
-                    position: length(acc)
-                  }
-
-                  {acc ++ [segment], whisper_idx + 1}
-                end
-              else
-                segment = %{
-                  text: script_word,
-                  start_time: whisper_seg.start_time,
-                  end_time: whisper_seg.end_time,
-                  position: length(acc)
-                }
-
-                {acc ++ [segment], whisper_idx + 1}
-              end
-
-            String.match?(norm_script, ~r/^\s*$/) ->
-              if acc != [] do
-                prev = List.last(acc)
-
-                segment = %{
-                  text: script_word,
-                  start_time: prev.end_time,
-                  end_time: prev.end_time,
-                  position: length(acc)
-                }
-
-                {acc ++ [segment], whisper_idx}
-              else
-                {acc, whisper_idx}
-              end
-
-            String.starts_with?(norm_script, norm_whisper) or
-                String.starts_with?(norm_whisper, norm_script) ->
-              segment = %{
-                text: script_word,
-                start_time: whisper_seg.start_time,
-                end_time: whisper_seg.end_time,
-                position: length(acc)
-              }
-
-              {acc ++ [segment], whisper_idx + 1}
-
-            true ->
-              segment = %{
-                text: script_word,
-                start_time: whisper_seg.start_time,
-                end_time: whisper_seg.end_time,
-                position: length(acc)
-              }
-
-              {acc ++ [segment], whisper_idx + 1}
-          end
-        end
-      end)
-
-    aligned
-  end
 end
