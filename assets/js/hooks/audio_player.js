@@ -53,6 +53,17 @@ const AudioPlayer = {
       this.audio.playbackRate = speed
     })
 
+    // Mobile controls: toggle playback
+    this.handleEvent("toggle_playback", () => {
+      if (this.audio.paused) this.audio.play()
+      else this.audio.pause()
+    })
+
+    // Mobile controls: rewind N seconds
+    this.handleEvent("rewind", ({ seconds }) => {
+      this.audio.currentTime = Math.max(0, this.audio.currentTime - seconds)
+    })
+
     // Spacebar toggle in focus mode
     this._onKeydown = (e) => {
       if (e.code !== "Space") return

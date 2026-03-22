@@ -48,6 +48,21 @@ const Player = {
       }
     })
 
+    // Mobile controls: toggle playback
+    this.handleEvent("toggle_playback", () => {
+      if (!this.player || !this.player.getPlayerState) return
+      const state = this.player.getPlayerState()
+      if (state === 1) this.player.pauseVideo()
+      else this.player.playVideo()
+    })
+
+    // Mobile controls: rewind N seconds
+    this.handleEvent("rewind", ({ seconds }) => {
+      if (!this.player || !this.player.getCurrentTime) return
+      const t = Math.max(0, this.player.getCurrentTime() - seconds)
+      this.player.seekTo(t, true)
+    })
+
     // Spacebar toggle in focus mode
     this._onKeydown = (e) => {
       if (e.code !== "Space") return

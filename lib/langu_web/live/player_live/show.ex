@@ -107,6 +107,14 @@ defmodule LanguWeb.PlayerLive.Show do
     {:noreply, assign(socket, view_mode: new_mode)}
   end
 
+  def handle_event("toggle_playback", _params, socket) do
+    {:noreply, push_event(socket, "toggle_playback", %{})}
+  end
+
+  def handle_event("rewind", _params, socket) do
+    {:noreply, push_event(socket, "rewind", %{seconds: 5})}
+  end
+
   def handle_event("keydown", %{"key" => "Escape"}, socket) do
     if socket.assigns.view_mode == "focus" do
       {:noreply, assign(socket, view_mode: "split")}
@@ -472,6 +480,42 @@ defmodule LanguWeb.PlayerLive.Show do
               <% end %>
             </div>
 
+          </div>
+
+          <%!-- Mobile playback controls (small screens) --%>
+          <div
+            class={[
+              "sm:hidden flex items-center gap-1 bg-base-200/90 backdrop-blur-sm rounded-full shadow-lg border border-base-300/50 p-1",
+              @view_mode == "focus" && "fixed bottom-6 left-1/2 -translate-x-1/2 z-20",
+              @view_mode == "split" && "fixed bottom-4 right-4 z-20"
+            ]}
+          >
+            <button
+              phx-click="rewind"
+              class="btn btn-ghost btn-sm rounded-full px-2 gap-0.5"
+              aria-label="Rewind 5 seconds"
+            >
+              <.icon name="hero-backward" class="size-4" />
+              <span class="text-[11px] font-semibold tabular-nums">5</span>
+            </button>
+            <button
+              phx-click="toggle_playback"
+              class="btn btn-primary btn-circle btn-md"
+              aria-label={if @player_state == "playing", do: "Pause", else: "Play"}
+            >
+              <%= if @player_state == "playing" do %>
+                <.icon name="hero-pause-solid" class="size-6" />
+              <% else %>
+                <.icon name="hero-play-solid" class="size-6" />
+              <% end %>
+            </button>
+            <button
+              phx-click="rewind"
+              class="btn btn-ghost btn-circle btn-sm invisible"
+              aria-hidden="true"
+            >
+              <.icon name="hero-backward" class="size-5" />
+            </button>
           </div>
         </div>
       </div>
