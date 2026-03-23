@@ -87,7 +87,11 @@ defmodule LanguWeb.PlayerLive.Index do
   def handle_event("generate_ai", params, socket) do
     user = socket.assigns.current_scope.user
     ContentWorker.generate_ai(user, params)
-    {:noreply, socket}
+
+    {:noreply,
+     socket
+     |> put_flash(:info, "Generating content — it will appear in your library shortly.")
+     |> push_event("js-hide", %{id: "add-content-panel"})}
   end
 
 
@@ -105,7 +109,11 @@ defmodule LanguWeb.PlayerLive.Index do
         case Content.get_source_by_url(url) do
           nil ->
             ContentWorker.process_youtube(user, url)
-            {:noreply, socket}
+
+            {:noreply,
+             socket
+             |> put_flash(:info, "Processing video — it will appear in your library shortly.")
+             |> push_event("js-hide", %{id: "add-content-panel"})}
 
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}
@@ -115,7 +123,11 @@ defmodule LanguWeb.PlayerLive.Index do
         case Content.get_source_by_url(url) do
           nil ->
             ContentWorker.process_podcast(user, url)
-            {:noreply, socket}
+
+            {:noreply,
+             socket
+             |> put_flash(:info, "Processing audio — it will appear in your library shortly.")
+             |> push_event("js-hide", %{id: "add-content-panel"})}
 
           existing ->
             {:noreply, push_navigate(socket, to: ~p"/player/#{existing.id}")}

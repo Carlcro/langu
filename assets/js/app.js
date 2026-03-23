@@ -50,6 +50,12 @@ topbar.config({barColors: {0: "#29d"}, shadowColor: "rgba(0, 0, 0, .3)"})
 window.addEventListener("phx:page-loading-start", _info => topbar.show(300))
 window.addEventListener("phx:page-loading-stop", _info => topbar.hide())
 
+// Hide elements from server push events
+window.addEventListener("phx:js-hide", (e) => {
+  const el = document.getElementById(e.detail.id)
+  if (el) el.style.display = "none"
+})
+
 // connect if there are any LiveViews on the page
 liveSocket.connect()
 
